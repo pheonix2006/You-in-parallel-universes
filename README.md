@@ -5,7 +5,7 @@ AI-powered slang-to-comic generator with **art gallery mode**. Trigger via OK ha
 ## Workflow
 
 ```
-Camera -> OK Gesture -> GLM-4.6V (slang + 8-12 panel script) -> User Preview
+Camera -> OK Gesture -> GLM-4.6V (slang + 3-6 panel script) -> User Preview
      -> Qwen Image 2.0 (comic strip) -> [20s idle] -> Art Gallery (auto-carousel)
                                                               ^-- [Wave] --+
 ```
@@ -125,7 +125,7 @@ cd frontend && npm run dev
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
-| `/api/generate-script` | POST | Generate random slang + 8-12 panel comic script (deduped) |
+| `/api/generate-script` | POST | Generate random slang + 3-6 panel comic script (deduped) |
 | `/api/generate-comic` | POST | Generate comic image from a confirmed script |
 | `/api/history` | GET | Paginated generation history |
 | `/api/traces` | GET | LangSmith request traces |
