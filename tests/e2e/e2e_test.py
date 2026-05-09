@@ -97,8 +97,8 @@ def test_generate_script(client: httpx.Client) -> dict:
         if not data.get(field):
             log_fail(f"Missing field: {field}")
 
-    if not isinstance(panel_count, int) or not (8 <= panel_count <= 12):
-        log_fail(f"panel_count out of range [8,12]: {panel_count}")
+    if not isinstance(panel_count, int) or not (3 <= panel_count <= 6):
+        log_fail(f"panel_count out of range [3,6]: {panel_count}")
     else:
         log_pass(f"panel_count valid: {panel_count}")
 

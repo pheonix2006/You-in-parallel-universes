@@ -68,16 +68,12 @@ def mock_llm_response():
             "slang": "Break a leg",
             "origin": "Western theater tradition",
             "explanation": "Used to wish good luck",
-            "panel_count": 8,
+            "panel_count": 4,
             "panels": [
                 {"scene": "A nervous actor paces.", "dialogue": "Narrator: \"Opening night...\""},
                 {"scene": "Friends give thumbs up.", "dialogue": "Friend: \"You've got this!\""},
                 {"scene": "Actor steps onto stage.", "dialogue": ""},
                 {"scene": "Standing ovation!", "dialogue": "Narrator: \"Break a leg indeed.\""},
-                {"scene": "Curtain closes.", "dialogue": ""},
-                {"scene": "Cast celebrates.", "dialogue": "Director: \"Incredible!\""},
-                {"scene": "Signed script.", "dialogue": ""},
-                {"scene": "Actor under marquee.", "dialogue": "Narrator: \"And that's how you break a leg.\""},
             ],
         }),
         model="glm-4.6v",
@@ -90,12 +86,12 @@ def mock_llm_response():
 
 @pytest.fixture
 def mock_image_b64():
-    """Small valid PNG as base64."""
+    """Valid PNG as base64 — large enough (>500 chars) to trigger trace sanitization."""
     from io import BytesIO
     from PIL import Image as PILImage
     import base64
 
-    img = PILImage.new("RGB", (64, 64), "blue")
+    img = PILImage.new("RGB", (256, 256), "blue")
     buf = BytesIO()
     img.save(buf, format="PNG")
     raw = base64.b64encode(buf.getvalue()).decode("utf-8")
@@ -229,9 +225,9 @@ class TestComicTraceIntegration:
             "slang": "Test",
             "origin": "Test",
             "explanation": "Test",
-            "panel_count": 8,
+            "panel_count": 4,
             "panels": [
-                {"scene": f"Scene {i}", "dialogue": ""} for i in range(8)
+                {"scene": f"Scene {i}", "dialogue": ""} for i in range(4)
             ],
         }
 
@@ -259,6 +255,13 @@ class TestComicTraceIntegration:
         assert "prompt_node" in node_names
         assert "comic_node" in node_names
         assert "save_node" in node_names
+
+        # Verify trace sanitizes large image output
+        comic_node = next(n for n in comic_trace["nodes"] if n["name"] == "comic_node")
+        image_output = comic_node["output"]["image_base64"]
+        assert image_output.startswith("<")
+        assert image_output.endswith(" chars>")
+        assert "data:image/png;base64," not in image_output
 
 
 # ── Tests: Error trace ─────────────────────────────────────────────────
@@ -316,8 +319,8 @@ class TestTraceDisabled:
         mock_resp = LLMResponse(
             content=json.dumps({
                 "slang": "Test", "origin": "Test", "explanation": "Test",
-                "panel_count": 8, "panels": [
-                    {"scene": f"s{i}", "dialogue": ""} for i in range(8)
+                "panel_count": 4, "panels": [
+                    {"scene": f"s{i}", "dialogue": ""} for i in range(4)
                 ],
             }),
             model="test", prompt_tokens=10, completion_tokens=20, total_tokens=30,

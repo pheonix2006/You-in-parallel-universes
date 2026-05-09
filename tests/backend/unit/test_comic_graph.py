@@ -22,8 +22,8 @@ async def test_comic_graph_produces_urls(tmp_data_dir, mock_image_gen_b64):
             "slang": "Break a leg",
             "origin": "Western theater",
             "explanation": "Good luck",
-            "panel_count": 8,
-            "panels": [{"scene": f"Scene {i}", "dialogue": ""} for i in range(8)],
+            "panel_count": 4,
+            "panels": [{"scene": f"Scene {i}", "dialogue": ""} for i in range(4)],
         }
         result = await graph.ainvoke(
             inputs,
