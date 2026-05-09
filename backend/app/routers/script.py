@@ -1,4 +1,9 @@
-"""POST /api/generate-script -- Generate random slang + comic script."""
+"""POST /api/generate-script -- Generate random slang + comic script.
+
+[DEPRECATED] 此路由已废弃。当前使用的是 script_stream.py 的 SSE 流式版本
+（/api/generate-script-stream），支持摄像头照片传入和实时 thinking 推送。
+此文件仅作为旧版 Graph 调用链路保留，不再用于生产环境。
+"""
 
 import logging
 
@@ -27,7 +32,7 @@ async def generate_script_endpoint(
     settings: Settings = Depends(get_cached_settings),
     response: Response = None,
 ):
-    """Generate a random slang with a 8-12 panel comic script."""
+    """Generate a random slang with a 3-6 panel comic script."""
     from app.graphs.script_graph import build_script_graph
     from app.graphs.trace_collector import invoke_with_trace
     from app.logging_config import request_id_ctx

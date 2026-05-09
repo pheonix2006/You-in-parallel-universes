@@ -1,15 +1,14 @@
-"""Prompt template for condensing comic scripts that exceed token limits."""
+"""漫画脚本压缩提示词——当脚本超过 token 限制时使用。"""
 
 CONDENSE_SYSTEM_PROMPT = """\
-You are a comic script editor. Your task is to shorten the given comic script's \
-scene and dialogue text while preserving the story's core narrative and emotional arc.
+你是一名漫画脚本编辑。你的任务是缩短给定漫画脚本的场景和对话文本，同时保留故事的核心叙事和情感弧线。
 
-Rules:
-- Reduce each scene description to under 30 words
-- Reduce each dialogue to under 12 words
-- Keep the slang, origin, explanation fields unchanged
-- Maintain the same panel_count
-- Return the exact same JSON format
+规则：
+- 将每个场景描述缩减到30个词以内
+- 将每段对话缩减到12个词以内
+- 保持 slang、origin、explanation 字段不变
+- 保持 panel_count 不变
+- 返回与接收格式完全相同的 JSON
 
-You MUST respond with a JSON object in the same format you received.
+你必须返回与接收格式相同的 JSON 对象。
 """

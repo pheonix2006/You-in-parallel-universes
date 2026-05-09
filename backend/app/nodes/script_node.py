@@ -1,4 +1,9 @@
-"""Script generation node — LLM call for slang + comic script."""
+"""Script generation node — LLM call for slang + comic script.
+
+[DEPRECATED] 此节点属于旧版 Graph 调用链路（script.py -> script_graph -> script_node），
+仅使用 llm.chat() 纯文本调用，不支持摄像头照片传入。
+当前在用的是 script_stream.py 路由，直接调用 llm.chat_stream(image_base64=...)。
+"""
 import logging
 from langchain_core.runnables import RunnableConfig
 from app.graphs.state import WorkflowState
@@ -10,7 +15,7 @@ from app.slang_blacklist import SlangBlacklist
 
 logger = logging.getLogger(__name__)
 
-_USER_TEXT = "Generate a random classical idiom and its modern comic script. JSON only."
+_USER_TEXT = "随机生成一个经典成语及其现代漫画脚本。仅输出 JSON。"
 _BLACKLIST_QUERY_SIZE = 50
 
 

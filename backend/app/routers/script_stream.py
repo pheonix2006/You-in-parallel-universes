@@ -1,4 +1,9 @@
-"""POST /api/generate-script-stream -- SSE streaming script generation."""
+"""POST /api/generate-script-stream -- SSE 流式 script 生成（当前在用）。
+
+前端通过此接口将摄像头拍摄的照片（base64）传入 LLM，
+实现基于面部特征的语言检测（中文/英文）。
+实时推送 SSE 事件：theme -> thinking -> script -> done / error。
+"""
 
 import json
 import logging
@@ -22,7 +27,7 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api", tags=["script-stream"])
 
-_USER_TEXT = "Generate a random classical idiom and its modern comic script. JSON only."
+_USER_TEXT = "随机生成一个经典成语及其现代漫画脚本。仅输出 JSON。"
 
 
 def _sse_event(event: str, data: dict) -> str:

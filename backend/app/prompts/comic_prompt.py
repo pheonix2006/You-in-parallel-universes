@@ -28,14 +28,14 @@ def _truncate_prompt_to_tokens(text: str, max_tokens: int, encoding_name: str = 
 
 
 def _get_layout(panel_count: int) -> str:
-    """Return layout description for the given panel count."""
+    """返回指定格数的布局描述。"""
     layouts = {
-        3: "1x3 grid (1 row, 3 columns)",
-        4: "2x2 grid (2 rows, 2 columns)",
-        5: "2+3 grid (2 top, 3 bottom)",
-        6: "2x3 grid (2 rows, 3 columns)",
+        3: "1x3 网格（1行3列）",
+        4: "2x2 网格（2行2列）",
+        5: "2+3 网格（上2下3）",
+        6: "2x3 网格（2行3列）",
     }
-    return layouts.get(panel_count, f"{panel_count}-panel grid")
+    return layouts.get(panel_count, f"{panel_count}格网格")
 
 
 def _build_panel_lines(
@@ -92,23 +92,22 @@ def build_comic_prompt(
 
     # Fixed parts of the prompt
     header = (
-        f"A {panel_count}-panel {layout} manga comic strip, 16:9 landscape. "
-        f'Title: "{slang}" ({origin}). All scenes in modern setting. '
+        f"一幅 {panel_count}格 {layout} 漫画条，16:9 横版。"
+        f'标题："{slang}"（{origin}）。所有场景为现代设定。'
     )
     character_guidance = ""
     if has_reference_image:
         character_guidance = (
-            "The main character in all panels should resemble the person "
-            "in the reference photo — same hairstyle, clothing, and general "
-            "appearance, rendered in manga/comic style. "
+            "所有画格中的主角应与参考照片中的人物相似——"
+            "相同的发型、服装和整体外貌，以漫画/连环画风格绘制。"
         )
     full_header = header + character_guidance
     if visual_style:
-        footer = f" Style: {visual_style}."
+        footer = f" 风格：{visual_style}。"
     else:
         footer = (
-            " Style: clean manga line art, warm colors, clear panel borders, "
-            "white gutters, speech bubbles."
+            " 风格：简洁漫画线稿，暖色调，清晰的画格边框，"
+            "白色间距，对话气泡。"
         )
 
     # Stage 1: full dialogue, progressively shrink scene descriptions
