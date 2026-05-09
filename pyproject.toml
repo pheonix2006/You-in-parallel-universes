@@ -29,4 +29,5 @@ dev = [
 testpaths = ["tests/backend"]
 markers = [
     "integration: marks tests as integration (deselect with '-m \"not integration\"')",
+    "live: marks tests that call real external APIs and require RUN_LIVE_API=1",
 ]

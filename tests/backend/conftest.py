@@ -5,6 +5,11 @@ from pathlib import Path
 _backend_dir = Path(__file__).resolve().parent.parent.parent / "backend"
 sys.path.insert(0, str(_backend_dir))
 
+# Ensure tests/backend/ is on sys.path so `from record_replay import ...` works
+_tests_backend_dir = Path(__file__).resolve().parent
+if str(_tests_backend_dir) not in sys.path:
+    sys.path.insert(0, str(_tests_backend_dir))
+
 import json
 import os
 import pytest
@@ -97,3 +102,28 @@ def trace_store(tmp_data_dir):
     """创建临时 TraceStore 实例。"""
     from app.graphs.trace_store import TraceStore
     return TraceStore(str(tmp_data_dir / "traces"), retention_days=7)
+
+
+# ---------------------------------------------------------------------------
+# Record-replay fixtures
+# ---------------------------------------------------------------------------
+
+def pytest_addoption(parser):
+    parser.addoption(
+        "--record",
+        action="store_true",
+        default=False,
+        help="Record real API responses to fixture files (replay mode is default)",
+    )
+
+
+@pytest.fixture
+def record_mode(request):
+    """True when --record flag is set."""
+    return request.config.getoption("--record")
+
+
+@pytest.fixture
+def fixtures_dir():
+    """Path to tests/fixtures/ directory."""
+    return Path(__file__).parent.parent / "fixtures"
