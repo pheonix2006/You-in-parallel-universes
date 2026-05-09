@@ -33,3 +33,6 @@ class WorkflowState(TypedDict, total=False):
 
     # -- Error collection (reducer: append instead of overwrite) --
     errors: Annotated[list[str], add]
+
+    # -- Sensitive retry --
+    sensitive_retry: int  # 敏感审核重试计数 (0=未重试, 1=已重试一次)
