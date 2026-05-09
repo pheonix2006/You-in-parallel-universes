@@ -18,12 +18,17 @@ from app.services.image_gen.base import (
 
 logger = logging.getLogger(__name__)
 
+# 轮询间隔 (秒)
+_POLL_INTERVAL = 2.0
+# 终态集合
+_TERMINAL_STATUSES = frozenset({"succeeded", "failed", "canceled"})
+
 
 class ReplicateProvider:
     """基于 Replicate API 的图像生成 provider，支持多模型自动适配。
 
-    通用参数仅 prompt + aspect_ratio（从 ImageSize 推导），
-    其余全部由 extra_params (JSON) 注入，provider 本身不硬编码任何模型逻辑。
+    使用 async_create + async_get 轮询替代同步 client.run()，
+    避免 asyncio.to_thread 阻塞和超时不可控问题。
     """
 
     def __init__(
@@ -41,6 +46,12 @@ class ReplicateProvider:
         self._max_retries = max_retries
         self._extra_params = self._parse_extra_params(extra_params)
 
+        # 共享 async client (轮询用，单次请求超时 30s 即可)
+        self._client = replicate_sdk.Client(
+            api_token=self._api_key,
+            timeout=httpx.Timeout(30.0, connect=10.0),
+        )
+
     @staticmethod
     def _parse_extra_params(raw: str) -> dict:
         if not raw or not raw.strip():
@@ -56,10 +67,7 @@ class ReplicateProvider:
 
     @staticmethod
     def _convert_size(size: ImageSize) -> str:
-        """ImageSize → Replicate aspect_ratio 字符串。
-
-        Replicate API 不接受像素尺寸，只接受 aspect_ratio。
-        """
+        """ImageSize → Replicate aspect_ratio 字符串。"""
         return size.aspect_ratio
 
     def _build_input(self, prompt: str, size: ImageSize) -> dict:
@@ -94,45 +102,105 @@ class ReplicateProvider:
         return f"data:image/jpeg;base64,{image_base64}"
 
     async def _run(self, input_params: dict) -> str:
-        """调用 Replicate API 并返回 base64 data URL。"""
-        # httpx.Timeout 同时控制 API 轮询和图片下载的 socket 超时
-        client = replicate_sdk.Client(
-            api_token=self._api_key,
-            timeout=httpx.Timeout(self._timeout, connect=30.0),
-        )
-
+        """调用 Replicate API (async 轮询) 并返回 base64 data URL。"""
         try:
-            output = await asyncio.to_thread(
-                client.run, self._model, input=input_params,
+            return await asyncio.wait_for(
+                self._run_with_retries(input_params),
+                timeout=self._timeout,
             )
-        except Exception as exc:
-            msg = str(exc)
-            if "timed out" in msg.lower():
-                raise ImageGenTimeoutError(
-                    f"Replicate 请求超时 ({self._timeout}s): {exc}"
-                ) from exc
-            raise ImageGenApiError(
-                f"Replicate API 调用失败: {exc}"
+        except asyncio.TimeoutError as exc:
+            raise ImageGenTimeoutError(
+                f"Replicate 整体超时 ({self._timeout}s)"
             ) from exc
 
+    async def _run_with_retries(self, input_params: dict) -> str:
+        """带重试的 async 轮询流程。"""
+        last_exc: Exception | None = None
+
+        for attempt in range(1, self._max_retries + 1):
+            try:
+                return await self._run_once(input_params)
+            except ImageGenTimeoutError:
+                raise
+            except ImageGenApiError as exc:
+                last_exc = exc
+                if "429" in str(exc) and attempt < self._max_retries:
+                    wait = _POLL_INTERVAL * (2 ** attempt)
+                    logger.warning("Replicate 限流，%0.1f s 后重试 (%d/%d)", wait, attempt, self._max_retries)
+                    await asyncio.sleep(wait)
+                    continue
+                raise
+            except Exception as exc:
+                last_exc = exc
+                if attempt < self._max_retries:
+                    wait = _POLL_INTERVAL * (2 ** attempt)
+                    logger.warning("Replicate 异常，%0.1f s 后重试 (%d/%d): %s", wait, attempt, self._max_retries, exc)
+                    await asyncio.sleep(wait)
+                    continue
+                raise ImageGenApiError(
+                    f"Replicate 在 {self._max_retries} 次重试后仍然失败"
+                ) from last_exc
+
+        raise ImageGenApiError(
+            f"Replicate 在 {self._max_retries} 次重试后仍然失败"
+        ) from last_exc
+
+    async def _run_once(self, input_params: dict) -> str:
+        """单次 async 创建 + 轮询 + 下载。"""
+        # 创建预测
+        prediction = await self._client.predictions.async_create(
+            model=self._model,
+            input=input_params,
+        )
+        logger.info("Replicate 预测已创建: id=%s, status=%s", prediction.id, prediction.status)
+
+        # 轮询等待完成
+        poll_count = 0
+        while prediction.status not in _TERMINAL_STATUSES:
+            await asyncio.sleep(_POLL_INTERVAL)
+            poll_count += 1
+            prediction = await self._client.predictions.async_get(prediction.id)
+            if poll_count % 10 == 1:  # 每 ~20s 记录一次
+                logger.debug("Replicate 轮询 #%d: status=%s", poll_count, prediction.status)
+
+        logger.info("Replicate 预测完成: id=%s, status=%s (轮询 %d 次)", prediction.id, prediction.status, poll_count)
+
+        if prediction.status != "succeeded":
+            raise ImageGenApiError(
+                f"Replicate 预测失败: status={prediction.status}, error={prediction.error}"
+            )
+
+        # 下载输出图片
+        output = prediction.output
         if not output:
             raise ImageGenApiError("Replicate 未返回图片")
 
         file_output = output[0] if isinstance(output, list) else output
+
         try:
-            image_bytes = await asyncio.wait_for(
-                asyncio.to_thread(file_output.read),
+            image_bytes, mime_type = await asyncio.wait_for(
+                self._download_output(file_output),
                 timeout=60.0,
             )
         except asyncio.TimeoutError as exc:
-            raise ImageGenTimeoutError(
-                f"Replicate 图片下载超时: {exc}"
-            ) from exc
+            raise ImageGenTimeoutError("Replicate 图片下载超时") from exc
         except Exception as exc:
-            raise ImageGenApiError(
-                f"Replicate 图片下载失败: {exc}"
-            ) from exc
+            raise ImageGenApiError(f"Replicate 图片下载失败: {exc}") from exc
 
         b64 = base64.b64encode(image_bytes).decode("ascii")
-        logger.info("Replicate 图片生成完成 (%d bytes)", len(image_bytes))
-        return f"data:image/png;base64,{b64}"
+        logger.info("Replicate 图片生成完成 (%d bytes, %s)", len(image_bytes), mime_type)
+        return f"data:{mime_type};base64,{b64}"
+
+    @staticmethod
+    async def _download_output(file_output) -> tuple[bytes, str]:
+        """下载输出，兼容 URL 字符串和 FileOutput 对象。"""
+        if isinstance(file_output, str):
+            async with httpx.AsyncClient(timeout=30.0) as http:
+                resp = await http.get(file_output)
+                resp.raise_for_status()
+                mime = resp.headers.get("content-type", "image/png")
+                return resp.content, mime.split(";")[0].strip()
+
+        # FileOutput 对象 (有 .read() 方法)
+        image_bytes = await asyncio.to_thread(file_output.read)
+        return image_bytes, "image/png"
