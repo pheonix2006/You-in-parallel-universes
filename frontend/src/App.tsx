@@ -285,6 +285,7 @@ function App() {
           <ComicDisplay
             comicUrl={comicUrl}
             slang={scriptData?.slang ?? ''}
+            origin={scriptData?.origin}
             explanation={scriptData?.explanation}
           />
         )}

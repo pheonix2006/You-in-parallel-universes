@@ -27,6 +27,19 @@ describe('GalleryView', () => {
     expect(img).toHaveAttribute('src', '/c1.png');
   });
 
+  it('uses the unified comic showcase layout', () => {
+    render(<GalleryView items={mockItems} />);
+    expect(screen.getByTestId('comic-showcase-info')).toBeInTheDocument();
+    expect(screen.getByTestId('comic-showcase-art')).toBeInTheDocument();
+  });
+
+  it('places larger label content near the top of the left rail', () => {
+    render(<GalleryView items={mockItems} />);
+    expect(screen.getByTestId('comic-showcase-info')).toHaveClass('justify-start');
+    expect(screen.getByTestId('comic-showcase-slang')).toHaveClass('text-2xl');
+    expect(screen.getByTestId('comic-showcase-explanation')).toHaveClass('text-base');
+  });
+
   it('renders museum label with slang info', () => {
     render(<GalleryView items={mockItems} />);
     expect(screen.getByText(/Carpe Diem/)).toBeInTheDocument();
@@ -44,6 +57,17 @@ describe('GalleryView', () => {
     render(<GalleryView items={mockItems} intervalMs={100} />);
     expect(screen.getByText(/Carpe Diem/)).toBeInTheDocument();
     await act(async () => { vi.advanceTimersByTime(1700); });
+    expect(screen.getByText(/Slay/)).toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
+  it('defaults to a 15 second display interval', async () => {
+    vi.useFakeTimers();
+    render(<GalleryView items={mockItems} />);
+    expect(screen.getByText(/Carpe Diem/)).toBeInTheDocument();
+    await act(async () => { vi.advanceTimersByTime(14999); });
+    expect(screen.getByText(/Carpe Diem/)).toBeInTheDocument();
+    await act(async () => { vi.advanceTimersByTime(1501); });
     expect(screen.getByText(/Slay/)).toBeInTheDocument();
     vi.useRealTimers();
   });
