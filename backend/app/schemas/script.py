@@ -30,6 +30,7 @@ class ScriptRequest(BaseModel):
     """Script generation request."""
     model_config = {"extra": "forbid"}
     captured_image: str = ""
+    theme_id: str = ""
 
 
 class ScriptResponse(BaseModel):

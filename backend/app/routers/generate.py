@@ -38,9 +38,12 @@ async def generate_endpoint(
 
     async def event_generator():
         graph = build_pipeline_graph()
+        captured = request.captured_image or ""
         inputs = {
             "trigger": "ok_gesture",
-            "captured_image": request.captured_image or "",
+            "captured_image": captured,
+            "reference_image": captured,
+            "theme_id": request.theme_id or "",
         }
 
         try:

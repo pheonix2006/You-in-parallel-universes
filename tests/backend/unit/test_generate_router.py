@@ -252,3 +252,48 @@ async def test_generate_endpoint_comic_event_has_urls(setup_env):
     assert "comic_url" in comic_event["data"]
     assert "thumbnail_url" in comic_event["data"]
     assert "history_id" in comic_event["data"]
+
+
+@pytest.mark.asyncio
+async def test_generate_endpoint_passes_theme_id(setup_env):
+    """POST /api/generate with theme_id should emit theme event with that id."""
+    from app.main import create_app
+
+    mock_script = json.dumps({
+        "slang": "Break a leg",
+        "origin": "Western",
+        "explanation": "Good luck",
+        "panel_count": 3,
+        "panels": [
+            {"scene": "s1", "dialogue": "d1"},
+            {"scene": "s2", "dialogue": "d2"},
+            {"scene": "s3", "dialogue": "d3"},
+        ],
+    })
+
+    fake_image = _make_png_b64()
+
+    async def fake_chat_stream(**kwargs):
+        yield StreamChunk(type="done", content=mock_script, reasoning="")
+
+    with (
+        patch("app.nodes.script_node.LLMClient") as MockLLM,
+        patch("app.nodes.comic_node.ImageGenClient") as MockImg,
+    ):
+        MockLLM.return_value.chat_stream = fake_chat_stream
+        MockImg.return_value.generate_from_text = AsyncMock(return_value=fake_image)
+        MockImg.return_value.generate = AsyncMock(return_value="unused")
+
+        app = create_app()
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://test") as ac:
+            resp = await ac.post("/api/generate", json={
+                "captured_image": "",
+                "theme_id": "ghibli",
+            })
+
+    assert resp.status_code == 200
+    events = _parse_sse_events(resp.text)
+    theme_events = [e for e in events if e["event"] == "theme"]
+    assert len(theme_events) == 1
+    assert theme_events[0]["data"]["theme_id"] == "ghibli"
