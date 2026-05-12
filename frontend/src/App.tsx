@@ -1,11 +1,11 @@
 import { useRef, useState, useEffect, useCallback } from 'react';
 import { AppState } from './types';
-import type { ScriptData, HistoryItem } from './types';
+import type { ScriptData, HistoryItem, ThemeMeta } from './types';
 import { useCamera } from './hooks/useCamera';
 import { useGestureDetector } from './hooks/useGestureDetector';
 import { useGestureConfirm } from './hooks/useGestureConfirm';
 import { useMediaPipeHands } from './hooks/useMediaPipeHands';
-import { generate, getHistory, fetchConfig } from './services/api';
+import { generate, getHistory, fetchConfig, fetchThemes } from './services/api';
 import GlowBackground from './components/GlowBackground/GlowBackground';
 import PageTransition from './components/PageTransition';
 import CameraView from './components/CameraView/CameraView';
@@ -18,6 +18,7 @@ import GestureHint from './components/GestureHint/GestureHint';
 import ErrorDisplay from './components/ErrorDisplay';
 import LoadingOrb from './components/LoadingOrb';
 import ThinkingDisplay from './components/ThinkingDisplay/ThinkingDisplay';
+import ThemeDrawView from './components/ThemeDrawView/ThemeDrawView';
 
 function App() {
   const [appState, setAppState] = useState<AppState>(AppState.CAMERA_READY);
@@ -32,6 +33,8 @@ function App() {
   const [thinkingText, setThinkingText] = useState('');
   const [generatingPhase, setGeneratingPhase] = useState<'thinking' | 'comic'>('thinking');
   const [themeName, setThemeName] = useState('');
+  const [themes, setThemes] = useState<ThemeMeta[]>([]);
+  const [drawnTheme, setDrawnTheme] = useState<ThemeMeta | null>(null);
 
   const appStateRef = useRef<AppState>(appState);
   const setAppStateSync = useCallback((newState: AppState) => {
@@ -44,6 +47,13 @@ function App() {
     fetchConfig();
   }, []);
 
+  // ── Fetch themes on mount ──
+  useEffect(() => {
+    fetchThemes()
+      .then((resp) => setThemes(resp.data))
+      .catch(() => { /* themes unavailable — draw path disabled */ });
+  }, []);
+
   // ── Navigation ──
   const goHome = useCallback(() => {
     setScriptData(null);
@@ -51,6 +61,7 @@ function App() {
     setReferenceImage(null);
     setError(null);
     setThemeName('');
+    setDrawnTheme(null);
     setAppStateSync(AppState.CAMERA_READY);
   }, [setAppStateSync]);
 
@@ -73,6 +84,21 @@ function App() {
     else if (idleTimerRef.current) { clearTimeout(idleTimerRef.current); idleTimerRef.current = null; }
     return () => { if (idleTimerRef.current) clearTimeout(idleTimerRef.current); };
   }, [appState, startIdleTimer]);
+
+  // THEME_DRAW idle: 15s → CAMERA_READY
+  const drawIdleRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (appState === AppState.THEME_DRAW) {
+      drawIdleRef.current = setTimeout(() => {
+        setDrawnTheme(null);
+        setAppStateSync(AppState.CAMERA_READY);
+      }, 15_000);
+    }
+    return () => {
+      if (drawIdleRef.current) clearTimeout(drawIdleRef.current);
+    };
+  }, [appState, setAppStateSync]);
 
   // ── Camera ──
   const { videoRef, isReady, error: cameraError, restart: restartCamera } = useCamera();
@@ -99,13 +125,14 @@ function App() {
         (msg) => { throw new Error(msg); },
         (theme) => setThemeName(theme.theme_name_zh),
         capturedImage,
+        drawnTheme?.id,
       );
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Failed to generate';
       setError(msg);
       setAppStateSync(AppState.CAMERA_READY);
     }
-  }, [setAppStateSync]);
+  }, [setAppStateSync, drawnTheme]);
 
   // ── Gesture detection (frame-level) ──
   const handleWaveDetected = useCallback(() => {
@@ -136,8 +163,18 @@ function App() {
       case 'startCountdown': setAppStateSync(AppState.COUNTDOWN); break;
       case 'startNew': goHome(); break;
       case 'wakeUp': setAppStateSync(AppState.CAMERA_READY); break;
+      case 'enterDraw':
+        if (themes.length > 0) setAppStateSync(AppState.THEME_DRAW);
+        break;
+      case 'confirmCountdown':
+        if (drawnTheme) setAppStateSync(AppState.COUNTDOWN);
+        break;
+      case 'cancelDraw':
+        setDrawnTheme(null);
+        setAppStateSync(AppState.CAMERA_READY);
+        break;
     }
-  }, [goHome, setAppStateSync]);
+  }, [goHome, setAppStateSync, themes.length, drawnTheme]);
 
   const { activeGesture, progress, label, feedGesture } = useGestureConfirm({
     appState,
@@ -150,7 +187,14 @@ function App() {
     if (currentGesture !== 'none' && IDLE_STATES.has(appState)) {
       resetIdleTimer();
     }
-  }, [currentGesture, feedGesture, appState, resetIdleTimer]);
+    if (currentGesture !== 'none' && appState === AppState.THEME_DRAW) {
+      if (drawIdleRef.current) clearTimeout(drawIdleRef.current);
+      drawIdleRef.current = setTimeout(() => {
+        setDrawnTheme(null);
+        setAppStateSync(AppState.CAMERA_READY);
+      }, 15_000);
+    }
+  }, [currentGesture, feedGesture, appState, resetIdleTimer, setAppStateSync]);
 
   // ── History ──
   const fetchHistory = useCallback(async () => {
@@ -185,6 +229,7 @@ function App() {
   // so the <video> element is never unmounted, preserving the stream + MediaPipe loop
   const showCamera = appState === AppState.CAMERA_READY
       || appState === AppState.COUNTDOWN
+      || appState === AppState.THEME_DRAW
       || appState === AppState.GALLERY;
   const isHistory = appState === AppState.HISTORY;
 
@@ -227,6 +272,14 @@ function App() {
           <CountdownCapture
             videoRef={videoRef}
             onCapture={handleGenerate}
+          />
+        )}
+
+        {/* THEME_DRAW */}
+        {appState === AppState.THEME_DRAW && themes.length > 0 && (
+          <ThemeDrawView
+            themes={themes}
+            onDrawComplete={(theme) => setDrawnTheme(theme)}
           />
         )}
 

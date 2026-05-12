@@ -3,12 +3,14 @@ import { vi } from 'vitest';
 import App from './App';
 
 vi.mock('./services/api', () => ({
+  generate: vi.fn(),
   generateScriptStream: vi.fn(),
   generateComic: vi.fn(),
   getHistory: vi.fn().mockResolvedValue({
     data: { items: [], total: 0, page: 1, page_size: 20, total_pages: 0 },
   }),
   fetchConfig: vi.fn(),
+  fetchThemes: vi.fn().mockResolvedValue({ code: 0, data: [] }),
 }));
 
 vi.mock('./hooks/useCamera', () => ({
