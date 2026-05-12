@@ -1,14 +1,14 @@
-"""Script generation node — LLM call for story + comic script.
+"""Script generation node — LLM streaming call for story + comic script.
 
-[DEPRECATED] 此节点属于旧版 Graph 调用链路（script.py -> script_graph -> script_node），
-仅使用 llm.chat() 纯文本调用，不支持摄像头照片传入。
-当前在用的是 script_stream.py 路由，直接调用 llm.chat_stream(image_base64=...)。
+Uses chat_stream() for SSE-compatible streaming via LangGraph get_stream_writer().
 """
 import logging
 from langchain_core.runnables import RunnableConfig
+from langgraph.config import get_stream_writer
+
 from app.graphs.state import WorkflowState
 from app.prompts.script_prompt import build_system_prompt
-from app.prompts.theme_packs import get_theme_by_id
+from app.prompts.theme_packs import get_theme_by_id, get_random_theme
 from app.services.llm_client import LLMClient
 from app.services.script_service import validate_and_finalize
 
@@ -18,34 +18,61 @@ _USER_TEXT = "基于用户照片创作一个有趣的短篇漫画故事。仅输
 
 
 async def script_node(state: WorkflowState, config: RunnableConfig) -> dict:
-    """Call GLM-4.6V to generate story + 3-6 panel comic script."""
-    settings = config["configurable"]["settings"]
+    """Call GLM-4.6V to generate story + 3-6 panel comic script via streaming.
 
-    # Look up theme world_setting if theme_id is present
-    world_setting = ""
+    Uses get_stream_writer() to emit custom events consumed by the SSE router:
+      - {"event": "theme", ...} — theme pack info
+      - {"event": "thinking", "text": ...} — LLM reasoning
+      - {"event": "script", ...} — final script data
+    """
+    settings = config["configurable"]["settings"]
+    writer = get_stream_writer()
+
+    # Resolve theme — fallback to random if theme_id missing or unknown
     theme_id = state.get("theme_id")
     if theme_id:
         theme = get_theme_by_id(theme_id)
-        if theme:
-            world_setting = theme["world_setting"]
+    else:
+        theme = None
+
+    if not theme:
+        theme = get_random_theme()
+
+    world_setting = theme["world_setting"]
+
+    # Emit theme event
+    if writer:
+        writer({"event": "theme", "theme_id": theme["id"], "theme_name_zh": theme["name_zh"]})
 
     system_prompt = build_system_prompt(world_setting=world_setting)
+    image_base64 = state.get("captured_image") or None
 
     llm = LLMClient(settings)
+    reasoning_text = ""
+    content_text = ""
 
-    response = await llm.chat(
+    async for chunk in llm.chat_stream(
         system_prompt=system_prompt,
         user_text=_USER_TEXT,
         temperature=0.9,
-    )
+        image_base64=image_base64,
+    ):
+        if chunk.type == "thinking" and writer:
+            writer({"event": "thinking", "text": chunk.text})
+        elif chunk.type == "done":
+            reasoning_text = chunk.reasoning
+            content_text = chunk.content
+        elif chunk.type == "error":
+            raise ValueError(f"LLM streaming error: {chunk.text}")
 
-    if response.finish_reason == "length":
-        raise ValueError(
-            f"LLM response truncated (finish_reason=length). "
-            f"Consider increasing vision_llm_max_tokens (current: {settings.vision_llm_max_tokens})"
-        )
+    if not content_text:
+        raise ValueError("LLM returned empty content")
 
-    data = validate_and_finalize(response.content)
+    data = validate_and_finalize(content_text)
+
+    # Emit script event
+    if writer:
+        writer({"event": "script", **data})
 
     return {
         "slang": data["slang"],
@@ -53,4 +80,6 @@ async def script_node(state: WorkflowState, config: RunnableConfig) -> dict:
         "explanation": data["explanation"],
         "panel_count": data["panel_count"],
         "panels": data["panels"],
+        "theme_id": theme["id"],
+        "theme_name_zh": theme["name_zh"],
     }

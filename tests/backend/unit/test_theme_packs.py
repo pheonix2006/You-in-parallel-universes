@@ -8,7 +8,7 @@ from app.prompts.theme_packs import (
 
 
 def test_theme_packs_count():
-    assert len(THEME_PACKS) == 18
+    assert len(THEME_PACKS) == 17
 
 
 def test_theme_pack_structure():

@@ -14,8 +14,14 @@ def build_script_context(settings, world_setting: str = "") -> str:
 
 
 def validate_and_finalize(content: str) -> dict:
-    """JSON 提取 + panel_count/panels 校验。"""
+    """JSON 提取 + 字段映射 + panel_count/panels 校验。"""
     data = LLMClient.extract_json_from_content(content)
+
+    # LLM 输出 title/theme/synopsis -> 映射为 API 字段 slang/origin/explanation
+    _FIELD_MAP = {"title": "slang", "theme": "origin", "synopsis": "explanation"}
+    for llm_key, api_key in _FIELD_MAP.items():
+        if llm_key in data:
+            data[api_key] = data.pop(llm_key)
 
     panel_count = data.get("panel_count", 0)
     panels = data.get("panels", [])

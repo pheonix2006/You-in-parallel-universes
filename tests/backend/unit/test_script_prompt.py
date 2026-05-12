@@ -23,20 +23,20 @@ def test_prompt_contains_language_detection_rule():
 def test_prompt_contains_story_creation_task():
     """System prompt instructs story creation, not idiom selection."""
     prompt = build_system_prompt()
-    assert "荒诞" in prompt
-    assert "转折" in prompt
+    assert "有趣" in prompt
+    assert "叙事弧线" in prompt
     assert "成语" not in prompt
     assert "谚语" not in prompt
     assert "blacklist" not in prompt
 
 
 def test_prompt_requests_json_output():
-    """System prompt requires JSON output."""
+    """System prompt requires JSON output with story-oriented field names."""
     prompt = build_system_prompt()
     assert "JSON" in prompt
-    assert "slang" in prompt
-    assert "origin" in prompt
-    assert "explanation" in prompt
+    assert "title" in prompt
+    assert "theme" in prompt
+    assert "synopsis" in prompt
     assert "panel_count" in prompt
     assert "panels" in prompt
 

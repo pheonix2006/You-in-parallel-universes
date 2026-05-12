@@ -200,21 +200,7 @@ THEME_PACKS: list[ThemePack] = [
             "lush green countryside, towering cloud-filled skies, gentle wind flowing through grass"
         ),
     },
-    {
-        "id": "ancient_egypt",
-        "name_zh": "古埃及",
-        "name_en": "Ancient Egypt",
-        "world_setting": (
-            "Ancient Egypt along the Nile — pharaoh's court filled with intrigue, massive pyramid "
-            "construction, priests performing rituals in towering temples, and scribes recording "
-            "the affairs of a mighty civilization."
-        ),
-        "visual_style": (
-            "Egyptian mural and hieroglyphic art style with gold and sandy tones, symmetrical "
-            "compositions, stylized human figures in profile, hieroglyphic borders and decorations"
-        ),
-    },
-    {
+{
         "id": "vaporwave",
         "name_zh": "蒸汽波",
         "name_en": "Vaporwave",

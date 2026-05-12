@@ -66,7 +66,7 @@ def main():
     try:
         from app.prompts.theme_packs import THEME_PACKS, get_random_theme, get_theme_by_id, ThemePack
 
-        v.check("THEME_PACKS 有 18 个主题", len(THEME_PACKS) == 18, f"实际: {len(THEME_PACKS)}")
+        v.check("THEME_PACKS 有 17 个主题", len(THEME_PACKS) == 17, f"实际: {len(THEME_PACKS)}")
 
         required_keys = {"id", "name_zh", "name_en", "world_setting", "visual_style"}
         all_valid = True
@@ -258,7 +258,7 @@ def main():
         from app.prompts.comic_prompt import build_comic_prompt
 
         # 模拟 prompt_node 的 theme 查找 + comic prompt 构建
-        for test_id in ["pixel_art", "ancient_egypt", "nonexistent", ""]:
+        for test_id in ["pixel_art", "nonexistent", ""]:
             visual_style = ""
             theme_id = test_id
             if theme_id:

@@ -13,8 +13,8 @@ class TestScriptPrompt:
         assert "3到6格" in STORY_SYSTEM_PROMPT_TEMPLATE
 
     def test_prompt_requests_correct_json_format(self):
-        assert '"slang"' in STORY_SYSTEM_PROMPT_TEMPLATE
-        assert '"origin"' in STORY_SYSTEM_PROMPT_TEMPLATE
+        assert '"title"' in STORY_SYSTEM_PROMPT_TEMPLATE
+        assert '"theme"' in STORY_SYSTEM_PROMPT_TEMPLATE
         assert '"panels"' in STORY_SYSTEM_PROMPT_TEMPLATE
         assert '"panel_count"' in STORY_SYSTEM_PROMPT_TEMPLATE
         from app.prompts.condense_prompt import CONDENSE_SYSTEM_PROMPT
@@ -279,6 +279,6 @@ class TestBuildSystemPrompt:
     def test_story_creation_instruction_present(self):
         """P-05: story creation instructions present."""
         result = build_system_prompt()
-        assert "荒诞" in result
+        assert "有趣" in result
         assert "照片分析" in result
         assert "成语" not in result
