@@ -27,7 +27,7 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api", tags=["script-stream"])
 
-_USER_TEXT = "随机生成一个经典成语及其现代漫画脚本。仅输出 JSON。"
+_USER_TEXT = "基于用户照片创作一个有趣的短篇漫画故事。仅输出 JSON。"
 
 
 def _sse_event(event: str, data: dict) -> str:
@@ -50,7 +50,7 @@ async def generate_script_stream_endpoint(
 
         try:
             theme = get_random_theme()
-            system_prompt, blacklist = build_script_context(
+            system_prompt = build_script_context(
                 settings, world_setting=theme["world_setting"]
             )
             yield _sse_event("theme", {
@@ -76,7 +76,7 @@ async def generate_script_stream_endpoint(
                     content_text = chunk.content
 
                     try:
-                        data = validate_and_finalize(content_text, blacklist)
+                        data = validate_and_finalize(content_text)
                         yield _sse_event("script", data)
                         yield _sse_event("done", {"trace_id": trace_id})
                     except (ValueError, LLMResponseError) as exc:

@@ -1,4 +1,4 @@
-"""Script generation node — LLM call for slang + comic script.
+"""Script generation node — LLM call for story + comic script.
 
 [DEPRECATED] 此节点属于旧版 Graph 调用链路（script.py -> script_graph -> script_node），
 仅使用 llm.chat() 纯文本调用，不支持摄像头照片传入。
@@ -11,16 +11,14 @@ from app.prompts.script_prompt import build_system_prompt
 from app.prompts.theme_packs import get_theme_by_id
 from app.services.llm_client import LLMClient
 from app.services.script_service import validate_and_finalize
-from app.slang_blacklist import SlangBlacklist
 
 logger = logging.getLogger(__name__)
 
-_USER_TEXT = "随机生成一个经典成语及其现代漫画脚本。仅输出 JSON。"
-_BLACKLIST_QUERY_SIZE = 50
+_USER_TEXT = "基于用户照片创作一个有趣的短篇漫画故事。仅输出 JSON。"
 
 
 async def script_node(state: WorkflowState, config: RunnableConfig) -> dict:
-    """Call GLM-4.6V to generate random slang + 4 panel comic script."""
+    """Call GLM-4.6V to generate story + 3-6 panel comic script."""
     settings = config["configurable"]["settings"]
 
     # Look up theme world_setting if theme_id is present
@@ -31,9 +29,7 @@ async def script_node(state: WorkflowState, config: RunnableConfig) -> dict:
         if theme:
             world_setting = theme["world_setting"]
 
-    blacklist = SlangBlacklist(file_path=settings.slang_blacklist_file)
-    recent_slangs = blacklist.get_recent(_BLACKLIST_QUERY_SIZE)
-    system_prompt = build_system_prompt(recent_slangs, world_setting=world_setting)
+    system_prompt = build_system_prompt(world_setting=world_setting)
 
     llm = LLMClient(settings)
 
@@ -49,7 +45,7 @@ async def script_node(state: WorkflowState, config: RunnableConfig) -> dict:
             f"Consider increasing vision_llm_max_tokens (current: {settings.vision_llm_max_tokens})"
         )
 
-    data = validate_and_finalize(response.content, blacklist)
+    data = validate_and_finalize(response.content)
 
     return {
         "slang": data["slang"],
