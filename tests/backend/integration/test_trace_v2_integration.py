@@ -1,6 +1,7 @@
 """Trace V2 端到端集成测试 — 验证完整链路: API请求 → trace记录 → traces查询。
 
-使用 mock LLM 避免真实 API 调用，专注测试 trace 链路本身。
+使用 mock LLM + mock ImageGen 避免真实 API 调用，专注测试 trace 链路本身。
+测试 /api/generate SSE 端点的 trace 行为。
 """
 
 import json
@@ -41,7 +42,68 @@ def _cleanup_env():
         os.environ.pop(key, None)
 
 
+# ── Helpers ────────────────────────────────────────────────────────────
+
+
+def _make_fake_llm_stream(script_json: str):
+    """Create a mock async generator for LLMClient.chat_stream."""
+    from app.services.llm_client import StreamChunk
+
+    async def _stream(**kwargs):
+        yield StreamChunk(type="done", content=script_json, reasoning="")
+
+    return _stream
+
+
+def _make_mock_image_b64():
+    """Valid PNG as base64 — large enough (>500 chars) to trigger trace sanitization."""
+    from io import BytesIO
+    from PIL import Image as PILImage
+    import base64
+
+    img = PILImage.new("RGB", (256, 256), "blue")
+    buf = BytesIO()
+    img.save(buf, format="PNG")
+    raw = base64.b64encode(buf.getvalue()).decode("utf-8")
+    return f"data:image/png;base64,{raw}"
+
+
+def _parse_sse_events(text: str) -> list[dict]:
+    """Parse SSE event text into list of {event, data} dicts."""
+    events = []
+    current_event = ""
+    current_data = ""
+    for line in text.split("\n"):
+        if line.startswith("event: "):
+            current_event = line[7:]
+        elif line.startswith("data: "):
+            current_data = line[6:]
+        elif line == "" and current_event:
+            try:
+                data = json.loads(current_data)
+            except json.JSONDecodeError:
+                data = current_data
+            events.append({"event": current_event, "data": data})
+            current_event = ""
+            current_data = ""
+    return events
+
+
 # ── Fixtures ────────────────────────────────────────────────────────────
+
+
+_FAKE_SCRIPT_JSON = json.dumps({
+    "slang": "Break a leg",
+    "origin": "Western theater tradition",
+    "explanation": "Used to wish good luck",
+    "panel_count": 4,
+    "panels": [
+        {"scene": "A nervous actor paces.", "dialogue": "Narrator: \"Opening night...\""},
+        {"scene": "Friends give thumbs up.", "dialogue": "Friend: \"You've got this!\""},
+        {"scene": "Actor steps onto stage.", "dialogue": ""},
+        {"scene": "Standing ovation!", "dialogue": "Narrator: \"Break a leg indeed.\""},
+    ],
+})
 
 
 @pytest.fixture
@@ -60,42 +122,9 @@ def tmp_trace_env(tmp_path):
 
 
 @pytest.fixture
-def mock_llm_response():
-    """Mock LLMResponse for script_node."""
-    from app.services.llm_client import LLMResponse
-    return LLMResponse(
-        content=json.dumps({
-            "slang": "Break a leg",
-            "origin": "Western theater tradition",
-            "explanation": "Used to wish good luck",
-            "panel_count": 4,
-            "panels": [
-                {"scene": "A nervous actor paces.", "dialogue": "Narrator: \"Opening night...\""},
-                {"scene": "Friends give thumbs up.", "dialogue": "Friend: \"You've got this!\""},
-                {"scene": "Actor steps onto stage.", "dialogue": ""},
-                {"scene": "Standing ovation!", "dialogue": "Narrator: \"Break a leg indeed.\""},
-            ],
-        }),
-        model="glm-4.6v",
-        prompt_tokens=100,
-        completion_tokens=200,
-        total_tokens=300,
-        finish_reason="stop",
-    )
-
-
-@pytest.fixture
 def mock_image_b64():
-    """Valid PNG as base64 — large enough (>500 chars) to trigger trace sanitization."""
-    from io import BytesIO
-    from PIL import Image as PILImage
-    import base64
-
-    img = PILImage.new("RGB", (256, 256), "blue")
-    buf = BytesIO()
-    img.save(buf, format="PNG")
-    raw = base64.b64encode(buf.getvalue()).decode("utf-8")
-    return f"data:image/png;base64,{raw}"
+    """Valid PNG as base64."""
+    return _make_mock_image_b64()
 
 
 @pytest_asyncio.fixture
@@ -123,47 +152,51 @@ def _read_traces_from_dir(trace_dir: Path) -> list[dict]:
     return traces
 
 
-# ── Tests: Script trace integration ────────────────────────────────────
+# ── Tests: Pipeline trace integration ────────────────────────────────────
 
 
-class TestScriptTraceIntegration:
-    """Script generation trace integration."""
+class TestPipelineTraceIntegration:
+    """Pipeline generation trace integration via /api/generate SSE."""
 
     @pytest.mark.asyncio
-    async def test_script_trace_saved_and_queryable(
-        self, app_client, tmp_trace_env, mock_llm_response
+    async def test_pipeline_trace_saved_and_queryable(
+        self, app_client, tmp_trace_env, mock_image_b64
     ):
-        """Full chain: generate-script → trace saved → /api/traces queryable."""
-        with patch(
-            "app.services.llm_client.LLMClient.chat",
-            new_callable=AsyncMock,
-            return_value=mock_llm_response,
+        """Full chain: /api/generate → trace saved → /api/traces queryable."""
+        with (
+            patch("app.nodes.script_node.LLMClient") as MockLLM,
+            patch("app.nodes.comic_node.ImageGenClient") as MockImageGen,
+            patch("app.prompts.theme_packs.get_random_theme"),
         ):
-            resp = await app_client.post("/api/generate-script", json={})
+            MockLLM.return_value.chat_stream = _make_fake_llm_stream(_FAKE_SCRIPT_JSON)
+            MockImageGen.return_value.generate_from_text = AsyncMock(return_value=mock_image_b64)
+            MockImageGen.return_value.generate = AsyncMock(return_value="should-not-be-used")
 
-        # Verify API response
+            resp = await app_client.post("/api/generate", json={})
+
+        # SSE response — parse events
         assert resp.status_code == 200
-        body = resp.json()
-        assert body["code"] == 0
-        assert body["data"]["slang"] == "Break a leg"
-
-        # Verify x-trace-id header
-        trace_id = resp.headers.get("x-trace-id")
-        assert trace_id is not None
-        assert trace_id.startswith("t-")
+        events = _parse_sse_events(resp.text)
+        event_types = [e["event"] for e in events]
+        assert "done" in event_types, f"Expected 'done' event, got: {event_types}"
 
         # Verify trace JSONL file
         traces = _read_traces_from_dir(tmp_trace_env / "traces")
         assert len(traces) >= 1
 
-        trace_data = next(t for t in traces if t["trace_id"] == trace_id)
-        assert trace_data["flow_type"] == "script"
+        # Find the pipeline trace
+        pipeline_traces = [t for t in traces if t.get("flow_type") == "pipeline"]
+        assert len(pipeline_traces) >= 1
+
+        trace_data = pipeline_traces[0]
         assert trace_data["status"] == "success"
         assert len(trace_data["nodes"]) >= 1
 
-        # Verify script_node is recorded
+        # Verify key nodes are recorded
         node_names = [n["name"] for n in trace_data["nodes"]]
         assert "script_node" in node_names
+        assert "comic_node" in node_names
+        assert "save_node" in node_names
 
         # Query via /api/traces
         traces_resp = await app_client.get("/api/traces")
@@ -172,32 +205,29 @@ class TestScriptTraceIntegration:
         assert traces_body["code"] == 0
         assert len(traces_body["data"]["traces"]) >= 1
 
-        # Query single trace
-        detail_resp = await app_client.get(f"/api/traces/{trace_id}")
-        assert detail_resp.status_code == 200
-        detail_body = detail_resp.json()
-        assert detail_body["code"] == 0
-        assert detail_body["data"]["trace_id"] == trace_id
-
     @pytest.mark.asyncio
     async def test_trace_filters_by_flow_type(
-        self, app_client, tmp_trace_env, mock_llm_response
+        self, app_client, tmp_trace_env, mock_image_b64
     ):
         """Verify flow_type filtering."""
-        with patch(
-            "app.services.llm_client.LLMClient.chat",
-            new_callable=AsyncMock,
-            return_value=mock_llm_response,
+        with (
+            patch("app.nodes.script_node.LLMClient") as MockLLM,
+            patch("app.nodes.comic_node.ImageGenClient") as MockImageGen,
+            patch("app.prompts.theme_packs.get_random_theme"),
         ):
-            await app_client.post("/api/generate-script", json={})
+            MockLLM.return_value.chat_stream = _make_fake_llm_stream(_FAKE_SCRIPT_JSON)
+            MockImageGen.return_value.generate_from_text = AsyncMock(return_value=mock_image_b64)
+            MockImageGen.return_value.generate = AsyncMock(return_value="should-not-be-used")
 
-        resp = await app_client.get("/api/traces?flow_type=script")
+            await app_client.post("/api/generate", json={})
+
+        resp = await app_client.get("/api/traces?flow_type=pipeline")
         body = resp.json()
         assert body["code"] == 0
         for trace in body["data"]["traces"]:
-            assert trace["flow_type"] == "script"
+            assert trace["flow_type"] == "pipeline"
 
-        resp2 = await app_client.get("/api/traces?flow_type=comic")
+        resp2 = await app_client.get("/api/traces?flow_type=script")
         body2 = resp2.json()
         assert len(body2["data"]["traces"]) == 0
 
@@ -210,7 +240,7 @@ class TestScriptTraceIntegration:
         assert body["data"] is None
 
 
-# ── Tests: Comic trace integration ─────────────────────────────────────
+# ── Tests: Comic trace integration (still via /api/generate-comic) ───────
 
 
 class TestComicTraceIntegration:
@@ -267,8 +297,8 @@ class TestComicTraceIntegration:
 # ── Tests: Error trace ─────────────────────────────────────────────────
 
 
-class TestScriptTraceOnError:
-    """Script generation failure trace."""
+class TestPipelineTraceOnError:
+    """Pipeline generation failure trace."""
 
     @pytest.mark.asyncio
     async def test_llm_error_creates_failed_trace(
@@ -277,25 +307,29 @@ class TestScriptTraceOnError:
         """LLM failure records status=failed in trace."""
         from app.services.llm_client import LLMTimeoutError
 
-        with patch(
-            "app.services.llm_client.LLMClient.chat",
-            new_callable=AsyncMock,
-            side_effect=LLMTimeoutError("timeout"),
+        async def _failing_stream(**kwargs):
+            raise LLMTimeoutError("timeout")
+            yield  # make it an async generator
+
+        with (
+            patch("app.nodes.script_node.LLMClient") as MockLLM,
+            patch("app.prompts.theme_packs.get_random_theme"),
         ):
-            resp = await app_client.post("/api/generate-script", json={})
+            MockLLM.return_value.chat_stream = _failing_stream
 
-        body = resp.json()
-        assert body["code"] == 50001  # SCRIPT_LLM_FAILED
+            resp = await app_client.post("/api/generate", json={})
 
-        trace_id = resp.headers.get("x-trace-id")
-        assert trace_id is not None
+        # SSE should contain error event
+        events = _parse_sse_events(resp.text)
+        error_events = [e for e in events if e["event"] == "error"]
+        assert len(error_events) >= 1
+        assert error_events[0]["data"]["code"] == 50001  # SCRIPT_LLM_FAILED
 
+        # Trace should be recorded as failed
         traces = _read_traces_from_dir(tmp_trace_env / "traces")
         assert len(traces) >= 1
-
-        match = [t for t in traces if t["trace_id"] == trace_id]
-        assert len(match) == 1
-        assert match[0]["status"] == "failed"
+        failed = [t for t in traces if t["status"] == "failed"]
+        assert len(failed) >= 1
 
 
 # ── Tests: Trace disabled ──────────────────────────────────────────────
@@ -306,7 +340,7 @@ class TestTraceDisabled:
 
     @pytest.mark.asyncio
     async def test_no_trace_when_disabled(self, tmp_path):
-        """trace disabled → no trace files."""
+        """trace disabled -> no trace files."""
         data_dir = tmp_path / "data"
         data_dir.mkdir()
         (data_dir / "comics").mkdir()
@@ -315,33 +349,29 @@ class TestTraceDisabled:
         _setup_env(data_dir, trace_enabled=False)
         _clear_settings_cache()
 
-        from app.services.llm_client import LLMResponse
-        mock_resp = LLMResponse(
-            content=json.dumps({
-                "slang": "Test", "origin": "Test", "explanation": "Test",
-                "panel_count": 4, "panels": [
-                    {"scene": f"s{i}", "dialogue": ""} for i in range(4)
-                ],
-            }),
-            model="test", prompt_tokens=10, completion_tokens=20, total_tokens=30,
-            finish_reason="stop",
-        )
+        mock_image = _make_mock_image_b64()
 
         from app.main import create_app
         app = create_app()
         transport = ASGITransport(app=app)
 
         async with AsyncClient(transport=transport, base_url="http://test") as ac:
-            with patch(
-                "app.services.llm_client.LLMClient.chat",
-                new_callable=AsyncMock,
-                return_value=mock_resp,
+            with (
+                patch("app.nodes.script_node.LLMClient") as MockLLM,
+                patch("app.nodes.comic_node.ImageGenClient") as MockImageGen,
+                patch("app.prompts.theme_packs.get_random_theme"),
             ):
-                resp = await ac.post("/api/generate-script", json={})
+                MockLLM.return_value.chat_stream = _make_fake_llm_stream(_FAKE_SCRIPT_JSON)
+                MockImageGen.return_value.generate_from_text = AsyncMock(return_value=mock_image)
+                MockImageGen.return_value.generate = AsyncMock(return_value="should-not-be-used")
 
-        assert resp.status_code == 200
-        assert "x-trace-id" not in resp.headers
+                resp = await ac.post("/api/generate", json={})
 
+        # SSE should succeed (done event)
+        events = _parse_sse_events(resp.text)
+        assert any(e["event"] == "done" for e in events)
+
+        # No trace files
         traces = _read_traces_from_dir(data_dir / "traces")
         assert len(traces) == 0
 

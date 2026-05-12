@@ -16,7 +16,7 @@ from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 
-from app.services.llm_client import LLMClient as _RealLLMClient, LLMResponse
+from app.services.llm_client import LLMClient as _RealLLMClient, LLMResponse, StreamChunk
 from app.services.image_gen_client import ImageGenClient as _RealImageGenClient
 
 # Prefix used to detect base64 image data URIs
@@ -85,7 +85,7 @@ class RecordReplay:
         calls = self._recorded_calls
 
         class RecordingLLMClient:
-            """Wraps real LLMClient, records every chat() response."""
+            """Wraps real LLMClient, records every chat/chat_stream response."""
 
             def __init__(self, settings):
                 self._real = _RealLLMClient(settings)
@@ -110,6 +110,34 @@ class RecordReplay:
                     "output": asdict(result),
                 })
                 return result
+
+            async def chat_stream(self, system_prompt, user_text, temperature=0.8,
+                                  image_base64=None):
+                """Record streaming call: collect all chunks, record final 'done' chunk."""
+                reasoning_parts = []
+                content_parts = ""
+                async for chunk in self._real.chat_stream(
+                    system_prompt, user_text, temperature, image_base64,
+                ):
+                    if chunk.type == "thinking":
+                        reasoning_parts.append(chunk.text)
+                    elif chunk.type == "done":
+                        content_parts = chunk.content
+                        # Record the aggregated result as a chat_stream call
+                        calls.append({
+                            "node": "llm",
+                            "method": "chat_stream",
+                            "output": {
+                                "content": chunk.content,
+                                "model": "recorded",
+                                "prompt_tokens": chunk.usage.get("prompt_tokens", 0),
+                                "completion_tokens": chunk.usage.get("completion_tokens", 0),
+                                "total_tokens": chunk.usage.get("total_tokens", 0),
+                                "finish_reason": "stop",
+                                "reasoning": chunk.reasoning,
+                            },
+                        })
+                    yield chunk
 
             @staticmethod
             def extract_json_from_content(content):
@@ -189,6 +217,23 @@ class RecordReplay:
                 call = calls[idx[0]]
                 idx[0] += 1
                 return LLMResponse(**call["output"])
+
+            async def chat_stream(self, system_prompt, user_text, temperature=0.8,
+                                  image_base64=None):
+                """Replay streaming call: yield a single 'done' chunk with recorded content."""
+                call = calls[idx[0]]
+                idx[0] += 1
+                output = call["output"]
+                yield StreamChunk(
+                    type="done",
+                    reasoning=output.get("reasoning", ""),
+                    content=output["content"],
+                    usage={
+                        "prompt_tokens": output.get("prompt_tokens", 0),
+                        "completion_tokens": output.get("completion_tokens", 0),
+                        "total_tokens": output.get("total_tokens", 0),
+                    },
+                )
 
             @staticmethod
             def extract_json_from_content(content):

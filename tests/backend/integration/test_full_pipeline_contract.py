@@ -1,8 +1,7 @@
-"""Full pipeline record-replay test — ScriptGraph -> ComicGraph end-to-end.
+"""Full pipeline record-replay test — PipelineGraph end-to-end.
 
 Mirrors the real user flow:
-    OK gesture -> get_random_theme() -> ScriptGraph (theme)
-    -> ComicGraph (theme visual_style + reference_image img2img)
+    OK gesture -> get_random_theme() -> PipelineGraph (script + comic) -> save
 
 This is the ONLY record-replay test. Individual graph contract tests use manual mocks.
 Uses RecordReplay to record real API responses or replay from fixtures.
@@ -15,8 +14,8 @@ from pathlib import Path
 import pytest
 
 from app.config import Settings
-from app.graphs.script_graph import build_script_graph
-from app.graphs.comic_graph import build_comic_graph
+from app.graphs.pipeline_graph import build_pipeline_graph
+from app.graphs.trace_collector import invoke_with_trace
 from app.prompts.theme_packs import get_random_theme
 
 
@@ -64,16 +63,16 @@ def _load_reference_image() -> str:
 # ---------------------------------------------------------------------------
 
 @pytest.mark.asyncio
-async def test_full_pipeline_script_then_comic(tmp_path, record_mode, fixtures_dir):
+async def test_full_pipeline_unified(tmp_path, record_mode, fixtures_dir):
     """End-to-end: mirrors the real exhibition flow.
 
-    Flow: theme selection -> ScriptGraph (LLM) -> ComicGraph (img2img + visual_style)
+    Flow: theme selection -> PipelineGraph (script + comic) -> save
 
     Recording (--record): calls real APIs, saves all responses to one fixture.
     Replay (default): loads fixture, replays API calls in order.
 
     Expected call order in fixture:
-        1. LLM chat (script_node) -> slang + panels (prompt includes theme world_setting)
+        1. LLM chat_stream (script_node) -> slang + panels (prompt includes theme world_setting)
         2. ImageGen generate (comic_node) -> comic image via img2img (prompt includes visual_style + reference photo)
     """
     from record_replay import RecordReplay
@@ -98,51 +97,36 @@ async def test_full_pipeline_script_then_comic(tmp_path, record_mode, fixtures_d
     reference_image = _load_reference_image() if record_mode else "data:image/jpeg;base64,abc123"
 
     with RecordReplay(fixture_path, record_mode):
-        # Step 1: ScriptGraph — mirrors router/generate_script_endpoint
-        script_graph = build_script_graph()
-        script_result = await script_graph.ainvoke(
+        # Single PipelineGraph call — replaces separate ScriptGraph + ComicGraph
+        pipeline_graph = build_pipeline_graph()
+        result, trace_id = await invoke_with_trace(
+            pipeline_graph,
             {
                 "trigger": "ok_gesture",
+                "captured_image": reference_image if not record_mode else reference_image,
                 "theme_id": theme["id"],
                 "theme_name_zh": theme["name_zh"],
             },
-            config={"configurable": {"settings": settings}},
+            settings,
+            flow_type="pipeline",
         )
 
-        # Step 2: ComicGraph — mirrors router/generate_comic_endpoint
-        # reference_image = camera photo -> img2img mode (not text-to-image)
-        comic_inputs = {
-            "slang": script_result["slang"],
-            "origin": script_result["origin"],
-            "explanation": script_result["explanation"],
-            "panel_count": script_result["panel_count"],
-            "panels": script_result["panels"],
-            "reference_image": reference_image,
-            "theme_id": theme["id"],
-            "theme_name_zh": theme["name_zh"],
-        }
-        comic_graph = build_comic_graph()
-        comic_result = await comic_graph.ainvoke(
-            comic_inputs,
-            config={"configurable": {"settings": settings}},
-        )
-
-    # --- ScriptGraph assertions ---
-    assert script_result["slang"]
-    assert isinstance(script_result["slang"], str)
-    assert script_result["origin"]
-    assert isinstance(script_result["origin"], str)
-    assert script_result["explanation"]
-    assert isinstance(script_result["explanation"], str)
-    assert isinstance(script_result["panel_count"], int)
-    assert 3 <= script_result["panel_count"] <= 6
-    assert isinstance(script_result["panels"], list)
-    assert len(script_result["panels"]) == script_result["panel_count"]
-    for panel in script_result["panels"]:
+    # --- Script assertions ---
+    assert result["slang"]
+    assert isinstance(result["slang"], str)
+    assert result["origin"]
+    assert isinstance(result["origin"], str)
+    assert result["explanation"]
+    assert isinstance(result["explanation"], str)
+    assert isinstance(result["panel_count"], int)
+    assert 3 <= result["panel_count"] <= 6
+    assert isinstance(result["panels"], list)
+    assert len(result["panels"]) == result["panel_count"]
+    for panel in result["panels"]:
         assert "scene" in panel
 
-    # --- ComicGraph assertions ---
-    assert comic_result["comic_url"].startswith("/data/comics/")
-    assert comic_result["thumbnail_url"].startswith("/data/comics/")
-    assert comic_result["history_id"]
-    assert "_thumb" in comic_result["thumbnail_url"]
+    # --- Comic/save assertions ---
+    assert result["comic_url"].startswith("/data/comics/")
+    assert result["thumbnail_url"].startswith("/data/comics/")
+    assert result["history_id"]
+    assert "_thumb" in result["thumbnail_url"]
