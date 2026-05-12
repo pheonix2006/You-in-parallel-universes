@@ -26,7 +26,7 @@ Camera -> OK gesture -> /api/generate (SSE) -> theme -> thinking -> script -> co
      -> Display comic -> [20s idle] -> Art Gallery (history carousel) -> [Wave] -> Back to camera
 ```
 
-### Frontend State Machine (8 states)
+### Frontend State Machine (7 states)
 
 ```
                     +-- 20s idle --> GALLERY
@@ -285,7 +285,7 @@ def test_<method>_<scenario>_<expected>(): ...
 - React 19 function components + Hooks, Vite 6, Tailwind CSS 4
 - `tsconfig.app.json` strict: true
 - Component structure: one directory per component (`.tsx` + `.test.tsx`)
-- App-level state machine (8 states), no global state library
+- App-level state machine (7 states), no global state library
 - Gesture confirmation via `useGestureConfirm` hook (hold-to-activate pattern)
 
 ### Principles
