@@ -1,7 +1,7 @@
 """Full pipeline record-replay test — ScriptGraph -> ComicGraph end-to-end.
 
 Mirrors the real user flow:
-    OK gesture -> get_random_theme() -> ScriptGraph (theme + blacklist)
+    OK gesture -> get_random_theme() -> ScriptGraph (theme)
     -> ComicGraph (theme visual_style + reference_image img2img)
 
 This is the ONLY record-replay test. Individual graph contract tests use manual mocks.
@@ -24,8 +24,6 @@ from app.prompts.theme_packs import get_random_theme
 # Helpers
 # ---------------------------------------------------------------------------
 
-_BLACKLIST_SEED = ["画蛇添足", "守株待兔", "掩耳盗铃", "亡羊补牢", "刻舟求剑"]
-
 # Sample photo for img2img — same as real exhibition flow
 _SAMPLE_PHOTO = Path(__file__).resolve().parent.parent.parent.parent / "data" / "ccd6bcb3d0a579a2da643c7c49425bfb.jpg"
 
@@ -37,14 +35,8 @@ def _make_settings(tmp_path) -> Settings:
     (data_dir / "comics").mkdir(exist_ok=True)
     (data_dir / "history.json").write_text("[]", encoding="utf-8")
     (data_dir / "traces").mkdir(exist_ok=True)
-    blacklist_file = data_dir / "slang_blacklist.json"
-    blacklist_file.write_text(
-        '{"entries": ' + str(_BLACKLIST_SEED).replace("'", '"') + '}',
-        encoding="utf-8",
-    )
 
     env_vars = {
-        "SLANG_BLACKLIST_FILE": str(blacklist_file),
         "COMIC_STORAGE_DIR": str(data_dir / "comics"),
         "HISTORY_FILE": str(data_dir / "history.json"),
         "TRACE_DIR": str(data_dir / "traces"),
@@ -75,13 +67,13 @@ def _load_reference_image() -> str:
 async def test_full_pipeline_script_then_comic(tmp_path, record_mode, fixtures_dir):
     """End-to-end: mirrors the real exhibition flow.
 
-    Flow: theme selection -> ScriptGraph (LLM + blacklist) -> ComicGraph (img2img + visual_style)
+    Flow: theme selection -> ScriptGraph (LLM) -> ComicGraph (img2img + visual_style)
 
     Recording (--record): calls real APIs, saves all responses to one fixture.
     Replay (default): loads fixture, replays API calls in order.
 
     Expected call order in fixture:
-        1. LLM chat (script_node) -> slang + panels (prompt includes theme world_setting + blacklist)
+        1. LLM chat (script_node) -> slang + panels (prompt includes theme world_setting)
         2. ImageGen generate (comic_node) -> comic image via img2img (prompt includes visual_style + reference photo)
     """
     from record_replay import RecordReplay
@@ -138,8 +130,6 @@ async def test_full_pipeline_script_then_comic(tmp_path, record_mode, fixtures_d
     # --- ScriptGraph assertions ---
     assert script_result["slang"]
     assert isinstance(script_result["slang"], str)
-    assert script_result["slang"] not in _BLACKLIST_SEED, \
-        f"Slang '{script_result['slang']}' should not duplicate blacklist entries"
     assert script_result["origin"]
     assert isinstance(script_result["origin"], str)
     assert script_result["explanation"]

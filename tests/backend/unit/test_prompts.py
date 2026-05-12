@@ -1,22 +1,22 @@
-from app.prompts.script_prompt import SCRIPT_SYSTEM_PROMPT_TEMPLATE, build_system_prompt
+from app.prompts.script_prompt import STORY_SYSTEM_PROMPT_TEMPLATE, build_system_prompt
 from app.prompts.comic_prompt import build_comic_prompt, count_tokens, MAX_PROMPT_TOKENS
 
 
 class TestScriptPrompt:
     def test_prompt_contains_key_instructions(self):
-        assert "JSON" in SCRIPT_SYSTEM_PROMPT_TEMPLATE
-        assert "panel_count" in SCRIPT_SYSTEM_PROMPT_TEMPLATE
-        assert "英文" in SCRIPT_SYSTEM_PROMPT_TEMPLATE
-        assert "叙事弧线" in SCRIPT_SYSTEM_PROMPT_TEMPLATE
+        assert "JSON" in STORY_SYSTEM_PROMPT_TEMPLATE
+        assert "panel_count" in STORY_SYSTEM_PROMPT_TEMPLATE
+        assert "英文" in STORY_SYSTEM_PROMPT_TEMPLATE
+        assert "叙事弧线" in STORY_SYSTEM_PROMPT_TEMPLATE
 
     def test_prompt_allows_flexible_panel_count(self):
-        assert "3到6格" in SCRIPT_SYSTEM_PROMPT_TEMPLATE
+        assert "3到6格" in STORY_SYSTEM_PROMPT_TEMPLATE
 
     def test_prompt_requests_correct_json_format(self):
-        assert '"slang"' in SCRIPT_SYSTEM_PROMPT_TEMPLATE
-        assert '"origin"' in SCRIPT_SYSTEM_PROMPT_TEMPLATE
-        assert '"panels"' in SCRIPT_SYSTEM_PROMPT_TEMPLATE
-        assert '"panel_count"' in SCRIPT_SYSTEM_PROMPT_TEMPLATE
+        assert '"slang"' in STORY_SYSTEM_PROMPT_TEMPLATE
+        assert '"origin"' in STORY_SYSTEM_PROMPT_TEMPLATE
+        assert '"panels"' in STORY_SYSTEM_PROMPT_TEMPLATE
+        assert '"panel_count"' in STORY_SYSTEM_PROMPT_TEMPLATE
         from app.prompts.condense_prompt import CONDENSE_SYSTEM_PROMPT
         assert CONDENSE_SYSTEM_PROMPT
         assert "JSON" in CONDENSE_SYSTEM_PROMPT
@@ -248,73 +248,37 @@ class TestCondensePrompt:
 
 
 class TestBuildSystemPrompt:
-    """P-01~P-03: build_system_prompt 黑名单注入测试"""
+    """P-01~P-05: build_system_prompt tests (no blacklist)"""
 
-    def test_empty_blacklist_returns_template_without_blacklist(self):
-        """P-01: 空黑名单返回模板 prompt，无黑名单区块"""
-        result = build_system_prompt([])
+    def test_base_prompt_is_valid_string(self):
+        """P-01: base prompt is a valid complete string"""
+        result = build_system_prompt()
+        assert isinstance(result, str)
+        assert "照片分析" in result
         assert "JSON" in result
         assert "3到6格" in result
-        assert "不要选择以下已使用过的表达" not in result
-
-    def test_non_empty_blacklist_injects_section(self):
-        """P-02: 有黑名单时注入已用俚语区块"""
-        result = build_system_prompt(["Break a leg", "Curiosity killed the cat"])
-        assert "不要选择以下已使用过的表达" in result
-        assert "Break a leg" in result
-        assert "Curiosity killed the cat" in result
-        assert "与上述列表不同" in result
-
-    def test_result_is_valid_complete_prompt_string(self):
-        """P-03: 返回值是合法的完整 prompt 字符串"""
-        result = build_system_prompt(["X"])
-        assert isinstance(result, str)
-        assert "JSON" in result
-        assert "X" in result
-
-    def test_single_item_blacklist(self):
-        result = build_system_prompt(["Only one"])
-        assert "1. Only one" in result
-        assert "不要选择以下已使用过的表达" in result
-
-    def test_many_items_blacklist(self):
-        items = [f"Slang-{i}" for i in range(50)]
-        result = build_system_prompt(items)
-        for item in items:
-            assert item in result
 
     def test_world_setting_injected_as_section(self):
-        """world_setting 出现时作为独立世界设定章节注入。"""
-        result = build_system_prompt([], world_setting="A cyberpunk megacity")
+        """P-02: world_setting appears as dedicated section."""
+        result = build_system_prompt(world_setting="A cyberpunk megacity")
         assert "世界设定" in result
         assert "A cyberpunk megacity" in result
         assert "自然融入该世界" in result
 
-    def test_world_setting_absent_no_section(self):
-        """无 world_setting 时不注入世界设定章节。"""
-        result = build_system_prompt([], world_setting="")
+    def test_no_world_setting_absent_no_section(self):
+        """P-03: no world_setting section when param is empty."""
+        result = build_system_prompt()
         assert "世界设定" not in result
 
-    def test_world_setting_with_blacklist(self):
-        """有 world_setting 时黑名单仍为规则 3。"""
-        result = build_system_prompt(
-            ["Old slang"],
-            world_setting="A cyberpunk megacity",
-        )
-        assert "世界设定" in result
-        assert "A cyberpunk megacity" in result
-        assert "3. 不要选择以下已使用过的表达" in result
-        assert "Old slang" in result
-
-    def test_no_world_setting_blacklist_is_rule_3(self):
-        """无 world_setting 时黑名单为规则 3。"""
-        result = build_system_prompt(["Old slang"])
-        assert "3. 不要选择以下已使用过的表达" in result
-        assert "世界设定" not in result
-
-    def test_world_setting_no_blacklist_only_section(self):
-        """有 world_setting 但无黑名单时只有世界设定章节。"""
-        result = build_system_prompt([], world_setting="Ancient Egypt")
-        assert "世界设定" in result
-        assert "Ancient Egypt" in result
+    def test_no_blacklist_section_anywhere(self):
+        """P-04: no blacklist section in any variant."""
+        result = build_system_prompt()
         assert "不要选择以下已使用过的表达" not in result
+        assert "黑名单" not in result
+
+    def test_story_creation_instruction_present(self):
+        """P-05: story creation instructions present."""
+        result = build_system_prompt()
+        assert "荒诞" in result
+        assert "照片分析" in result
+        assert "成语" not in result

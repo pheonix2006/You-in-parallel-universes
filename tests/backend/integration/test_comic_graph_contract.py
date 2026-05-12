@@ -30,11 +30,8 @@ def _make_settings(tmp_path) -> Settings:
     (data_dir / "comics").mkdir(exist_ok=True)
     (data_dir / "history.json").write_text("[]", encoding="utf-8")
     (data_dir / "traces").mkdir(exist_ok=True)
-    blacklist_file = data_dir / "slang_blacklist.json"
-    blacklist_file.write_text('{"entries": []}', encoding="utf-8")
 
     env_vars = {
-        "SLANG_BLACKLIST_FILE": str(blacklist_file),
         "COMIC_STORAGE_DIR": str(data_dir / "comics"),
         "HISTORY_FILE": str(data_dir / "history.json"),
         "TRACE_DIR": str(data_dir / "traces"),

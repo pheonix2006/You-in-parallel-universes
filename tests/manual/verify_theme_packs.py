@@ -98,24 +98,12 @@ def main():
     try:
         from app.prompts.script_prompt import build_system_prompt
 
-        prompt_no_ws = build_system_prompt(blacklist=[])
-        prompt_with_ws = build_system_prompt(blacklist=[], world_setting="A cyberpunk megacity")
+        prompt_no_ws = build_system_prompt()
+        prompt_with_ws = build_system_prompt(world_setting="A cyberpunk megacity")
 
         v.check("无 world_setting 时不含 world 规则", "following world:" not in prompt_no_ws)
         v.check("有 world_setting 时包含 world 规则", "following world:" in prompt_with_ws)
         v.check("world_setting 内容注入到 prompt", "cyberpunk megacity" in prompt_with_ws)
-
-        # 验证规则编号: 有 world_setting 时黑名单为 rule 6
-        prompt_both = build_system_prompt(
-            blacklist=["test_slang"],
-            world_setting="A cyberpunk megacity",
-        )
-        v.check("有 world_setting + blacklist 时黑名单为 rule 6", "6. DO NOT pick" in prompt_both)
-        v.check("有 world_setting 时 world 为 rule 5", "5. The story is set" in prompt_both)
-
-        # 无 world_setting 时黑名单为 rule 5
-        prompt_bl_only = build_system_prompt(blacklist=["test_slang"])
-        v.check("无 world_setting 时黑名单为 rule 5", "5. DO NOT pick" in prompt_bl_only)
     except Exception as e:
         v.check("脚本 prompt world_setting 测试", False, str(e))
         traceback.print_exc()
@@ -133,10 +121,10 @@ def main():
             os.environ["DATA_DIR"] = tmpdir
             settings = Settings()
 
-            sys_prompt, bl = build_script_context(settings)
+            sys_prompt = build_script_context(settings)
             v.check("build_script_context 无 world_setting 返回有效 prompt", len(sys_prompt) > 100)
 
-            sys_prompt_ws, _ = build_script_context(settings, world_setting="A steampunk world")
+            sys_prompt_ws = build_script_context(settings, world_setting="A steampunk world")
             v.check("build_script_context 传递 world_setting", "steampunk world" in sys_prompt_ws)
     except Exception as e:
         v.check("script_service 传递 world_setting 测试", False, str(e))
@@ -310,7 +298,6 @@ def main():
 
         # Step 2: 构建 script prompt (注入 world_setting)
         script_prompt = build_system_prompt(
-            blacklist=["old_slang"],
             world_setting=theme["world_setting"],
         )
         v.check("E2E: script prompt 包含 theme world_setting",
