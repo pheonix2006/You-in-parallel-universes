@@ -68,6 +68,17 @@ export function detectGesture(
     return { gesture: 'open_palm', confidence: 1 };
   }
 
+  // Peace sign: index + middle extended, thumb/ring/pinky NOT extended
+  if (
+    indexExtended &&
+    middleExtended &&
+    !ringExtended &&
+    !pinkyExtended &&
+    !thumbExtended
+  ) {
+    return { gesture: 'peace', confidence: 1 };
+  }
+
   // OK sign: thumb+index tips close, other 3 fingers extended
   const thumbTipToIndexTip = distance(landmarks[THUMB_TIP], landmarks[INDEX_TIP]);
   const okThreshold = 0.08;
