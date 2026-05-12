@@ -1,0 +1,109 @@
+.theme-draw-container {
+  position: fixed;
+  bottom: 80px;
+  left: 0;
+  right: 0;
+  z-index: 30;
+  padding: 0 16px;
+}
+
+.theme-draw-label {
+  text-align: center;
+  color: #ffd700;
+  font-size: 12px;
+  font-weight: bold;
+  margin-bottom: 6px;
+  letter-spacing: 2px;
+}
+
+.theme-draw-viewport {
+  position: relative;
+  overflow: hidden;
+  border-radius: 8px;
+  border: 2px solid rgba(255, 215, 0, 0.3);
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.theme-draw-indicator {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 3px;
+  background: #ffd700;
+  z-index: 10;
+  transform: translateX(-50%);
+  box-shadow: 0 0 10px rgba(255, 215, 0, 0.5);
+}
+
+.theme-draw-strip {
+  display: flex;
+  gap: 8px;
+  padding: 16px 0;
+  will-change: transform;
+}
+
+.theme-draw-card {
+  flex-shrink: 0;
+  width: 120px;
+  height: 80px;
+  border: 1px solid;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.theme-draw-card-icon {
+  font-size: 20px;
+}
+
+.theme-draw-card-name {
+  font-size: 10px;
+  font-weight: bold;
+}
+
+.theme-draw-result {
+  text-align: center;
+  margin-top: 12px;
+  animation: fadeInUp 0.4s ease-out;
+}
+
+.theme-draw-result-icon {
+  font-size: 36px;
+  display: block;
+  margin-bottom: 4px;
+}
+
+.theme-draw-result-name {
+  font-size: 20px;
+  font-weight: bold;
+  display: block;
+}
+
+.theme-draw-result-hint {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.4);
+  display: block;
+  margin-top: 4px;
+}
+
+.theme-draw-rolling {
+  text-align: center;
+  margin-top: 12px;
+  color: rgba(255, 255, 255, 0.3);
+  font-size: 14px;
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
