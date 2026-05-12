@@ -4,7 +4,7 @@
 
 ## Project Overview
 
-**SlangToon** is an AI-powered slang comic generator + **art gallery** for exhibition: user makes OK gesture via camera -> GLM-4.6V generates random slang (auto-deduplicated) + 3-6 panel comic script -> user previews script -> confirmed -> Qwen Image 2.0 generates comic strip -> display/download. **Idle 20s auto-enters art gallery mode**, Wave gesture to wake.
+**SlangToon** is an AI-powered **free story comic generator** + **art gallery** for exhibition: user makes OK gesture via camera -> unified SSE pipeline generates story + 3-6 panel comic -> display/download. **Idle 20s auto-enters art gallery mode**, Wave gesture to wake.
 
 ### Tech Stack
 
@@ -22,7 +22,7 @@
 ### Core Workflow
 
 ```
-Camera -> OK gesture -> GLM-4.6V generates slang + script (deduplicated) -> User preview -> Confirmed -> Qwen/Gemini/GPT-Image-2 generates image
+Camera -> OK gesture -> /api/generate (SSE) -> theme -> thinking -> script -> comic -> done
      -> Display comic -> [20s idle] -> Art Gallery (history carousel) -> [Wave] -> Back to camera
 ```
 
@@ -75,10 +75,9 @@ SlangToon/
 │       ├── dependencies.py       # FastAPI DI
 │       ├── logging_config.py     # Logging (file + console + request_id)
 │       ├── middleware.py         # RequestIdMiddleware
-│       ├── slang_blacklist.py    # Slang dedup blacklist (JSON, max 50)
 │       ├── routers/
-│       │   ├── script.py         # POST /api/generate-script
-│       │   ├── comic.py          # POST /api/generate-comic
+│       │   ├── generate.py       # POST /api/generate (unified SSE endpoint)
+│       │   ├── comic.py          # POST /api/generate-comic (standalone)
 │       │   ├── history.py        # GET  /api/history
 │       │   └── traces.py         # GET  /api/traces
 │       ├── schemas/
@@ -99,21 +98,24 @@ SlangToon/
 │       │   └── comic_service.py        # (legacy, now handled by graph)
 │       ├── graphs/                     # LangGraph workflows
 │       │   ├── state.py                # WorkflowState (TypedDict)
-│       │   ├── script_graph.py         # START -> script_node -> END
-│       │   ├── comic_graph.py          # START -> prompt -> [condense] -> comic -> save -> END
-│       │   ├── trace_models.py         # Trace data models
+│       │   ├── pipeline_graph.py       # PipelineGraph: unified script-to-comic LangGraph
+│       │   ├── comic_graph.py          # ComicGraph: standalone comic-only LangGraph
+│       │   ├── trace_models.py         # Trace data models (NodeRecord with input field)
 │       │   ├── trace_store.py          # Trace file storage + retention
-│       │   └── trace_collector.py      # Trace invocation wrapper
+│       │   └── trace_collector.py      # stream_with_trace + invoke_with_trace
 │       ├── nodes/                      # LangGraph nodes
-│       │   ├── script_node.py          # Generate slang + script (blacklist integrated)
+│       │   ├── script_node.py          # Generate story + script (uses chat_stream + SSE writer)
 │       │   ├── prompt_node.py          # Build visual prompt from panels
 │       │   ├── condense_node.py        # Truncate prompt if > 950 tokens
 │       │   ├── comic_node.py           # Image gen (2688x1536, 16:9)
-│       │   └── save_node.py            # Save image + history record
+│       │   ├── save_node.py            # Save image + history record
+│       │   └── revise_node.py          # Sensitive content retry (rewrite panels, 1 retry max)
 │       └── prompts/
-│           ├── script_prompt.py        # Slang + script system prompt (blacklist)
+│           ├── script_prompt.py        # Story + script system prompt (photo analysis + theme world)
 │           ├── comic_prompt.py         # Visual composition prompt + token counting
-│           └── condense_prompt.py      # Prompt condensation
+│           ├── condense_prompt.py      # Prompt condensation
+│           ├── revise_prompt.py        # Sensitive content revision prompt
+│           └── theme_packs.py          # Theme pack definitions (world_setting + visual_style)
 ├── frontend/                     # React 19 + TypeScript + Vite
 │   ├── vite.config.ts            # Vite config + API proxy -> localhost:8889
 │   ├── tsconfig.app.json         # strict: true
@@ -139,7 +141,7 @@ SlangToon/
 │       │   ├── useGestureDetector.ts     # Frame-level gesture recognition
 │       │   └── useGestureConfirm.ts      # Gesture hold/confirmation logic
 │       ├── services/
-│       │   └── api.ts                # Fetch wrapper + endpoint functions
+│       │   └── api.ts                # Fetch wrapper + SSE generate() + legacy REST endpoints
 │       ├── types/
 │       │   └── index.ts              # AppState (7), GestureType (ok|open_palm|wave|none)
 │       ├── constants/
@@ -163,13 +165,19 @@ SlangToon/
 ### Backend Module Dependencies
 
 ```
-routers/  -->  services/  -->  (llm_client | image_gen/ | prompts/ | slang_blacklist | storage/)  -->  schemas/ + config
-              graphs/    -->  nodes/  -->  (services | prompts | slang_blacklist)
+routers/  -->  services/  -->  (llm_client | image_gen/ | prompts/ | storage/)  -->  schemas/ + config
+              graphs/    -->  nodes/  -->  (services | prompts)
 ```
 
-**Two LangGraph Pipelines:**
-1. **ScriptGraph**: `START -> script_node -> END` — generates slang + 3-6 panel script
-2. **ComicGraph**: `START -> prompt_node -> [condense_node if >950 tokens] -> comic_node -> save_node -> END` — builds visual prompt, generates 16:9 image, saves
+**LangGraph Pipelines:**
+1. **PipelineGraph** (primary): `START -> script_node -> prompt_node -> [condense_node] -> comic_node -> [save_node | revise_node -> prompt_node] -> END` — unified script-to-comic pipeline with SSE streaming, sensitive retry, and trace collection
+2. **ComicGraph** (standalone): `START -> prompt_node -> [condense_node] -> comic_node -> save_node -> END` — standalone comic generation (kept for independent use)
+
+**Key Infrastructure:**
+- `stream_with_trace()` — executes PipelineGraph with dual-stream (updates + custom events) and trace collection
+- `_sanitize_for_storage()` — replaces base64 images with placeholders in traces, preserves prompts
+- `NodeRecord.input` — captures full node input state for each node execution
+- Frontend uses single `generate()` SSE function (`theme -> thinking -> script -> comic -> done`)
 
 ---
 
@@ -185,10 +193,11 @@ routers/  -->  services/  -->  (llm_client | image_gen/ | prompts/ | slang_black
 
 | Endpoint | Method | Request | Response data |
 |----------|--------|---------|---------------|
-| `/api/generate-script` | POST | `{}` | `{ slang, origin, explanation, panel_count, panels: Panel[] }` |
-| `/api/generate-comic` | POST | `{ slang, origin, explanation, panel_count, panels }` | `{ comic_url, thumbnail_url, history_id }` |
+| `/api/generate` | POST | `{ captured_image? }` | SSE stream: `theme -> thinking -> script -> comic -> done \| error` |
+| `/api/generate-comic` | POST | `{ slang, origin, explanation, panel_count, panels }` | `{ comic_url, thumbnail_url, history_id }` (standalone use) |
 | `/api/history` | GET | `?page&page_size` | `{ items, total, page, page_size, total_pages }` |
 | `/api/traces` | GET | `?days&limit` | Trace records |
+| `/api/config` | GET | - | `{ script_timeout_s, comic_timeout_s }` |
 | `/health` | GET | - | `{ status, app }` |
 
 ### Conventions
@@ -197,7 +206,6 @@ routers/  -->  services/  -->  (llm_client | image_gen/ | prompts/ | slang_black
 - **panel_count**: 3-6 (for 2x2/2x3 grid layouts)
 - **Vite proxy**: `/api` and `/data` -> `http://localhost:8889`
 - **Comic storage**: `data/comics/YYYY-MM-DD/{uuid}.png`
-- **Blacklist storage**: `data/slang_blacklist.json` (max 50)
 - **Image size**: 2688x1536 (16:9 landscape)
 
 ### Error Codes
