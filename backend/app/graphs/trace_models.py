@@ -7,6 +7,7 @@ class NodeRecord(BaseModel):
     """单个节点的执行记录。"""
 
     name: str
+    input: dict | None = None       # 节点完整输入（system_prompt, user_text, panels 等）
     output: dict | None = None
     reasoning_content: str | None = None
     timestamp: str = ""
