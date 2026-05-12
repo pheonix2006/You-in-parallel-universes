@@ -1,9 +1,10 @@
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
 
 export const API_ENDPOINTS = {
-  GENERATE_SCRIPT: '/api/generate-script',
-  GENERATE_SCRIPT_STREAM: '/api/generate-script-stream',
-  GENERATE_COMIC: '/api/generate-comic',
+  GENERATE: '/api/generate',                     // unified SSE endpoint
+  GENERATE_SCRIPT: '/api/generate-script',       // deprecated
+  GENERATE_SCRIPT_STREAM: '/api/generate-script-stream', // deprecated
+  GENERATE_COMIC: '/api/generate-comic',         // kept for standalone use
   HISTORY: '/api/history',
 } as const;
 

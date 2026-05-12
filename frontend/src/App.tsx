@@ -5,7 +5,7 @@ import { useCamera } from './hooks/useCamera';
 import { useGestureDetector } from './hooks/useGestureDetector';
 import { useGestureConfirm } from './hooks/useGestureConfirm';
 import { useMediaPipeHands } from './hooks/useMediaPipeHands';
-import { generateScriptStream, generateComic, getHistory, fetchConfig } from './services/api';
+import { generate, getHistory, fetchConfig } from './services/api';
 import GlowBackground from './components/GlowBackground/GlowBackground';
 import PageTransition from './components/PageTransition';
 import CameraView from './components/CameraView/CameraView';
@@ -77,7 +77,7 @@ function App() {
   // ── Camera ──
   const { videoRef, isReady, error: cameraError, restart: restartCamera } = useCamera();
 
-  // ── Unified generation: script → comic (串行) ──
+  // ── Unified generation: script → comic (single SSE stream) ──
   const handleGenerate = useCallback(async (capturedImage: string) => {
     setReferenceImage(capturedImage);
     setError(null);
@@ -86,38 +86,20 @@ function App() {
     setAppStateSync(AppState.GENERATING);
 
     try {
-      let scriptResult: ScriptData | null = null;
-
-      await generateScriptStream(
+      await generate(
         (text) => setThinkingText((prev) => prev + text),
         (data) => {
-          scriptResult = data;
           setScriptData(data);
           setGeneratingPhase('comic');
         },
-        (msg) => {
-          throw new Error(msg);
+        (comicData) => {
+          setComicUrl(comicData.comic_url);
+          setAppStateSync(AppState.COMIC_READY);
         },
+        (msg) => { throw new Error(msg); },
         (theme) => setThemeName(theme.theme_name_zh),
         capturedImage,
       );
-
-      if (!scriptResult) {
-        throw new Error('No script data received');
-      }
-
-      const script = scriptResult as ScriptData;
-      const comicResponse = await generateComic({
-        slang: script.slang,
-        origin: script.origin,
-        explanation: script.explanation,
-        panel_count: script.panel_count,
-        panels: script.panels,
-        reference_image: capturedImage,
-        theme_id: script.theme_id,
-      });
-      setComicUrl(comicResponse.data.comic_url);
-      setAppStateSync(AppState.COMIC_READY);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Failed to generate';
       setError(msg);
