@@ -8,7 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from app.config import Settings, get_settings
 from app.logging_config import setup_logging
 from app.middleware import RequestIdMiddleware
-from app.routers import generate, comic, history, traces
+from app.routers import generate, comic, history, traces, themes
 
 
 @asynccontextmanager
@@ -48,6 +48,7 @@ def create_app() -> FastAPI:
     app.include_router(comic.router)
     app.include_router(history.router)
     app.include_router(traces.router)
+    app.include_router(themes.router)
 
     @app.get("/health")
     async def health_check():
