@@ -1,6 +1,6 @@
 """Theme pack definitions for full-pipeline art style diversification."""
 
-import random
+import secrets
 from typing import TypedDict
 
 
@@ -10,6 +10,8 @@ class ThemePack(TypedDict):
     name_en: str
     world_setting: str
     visual_style: str
+    icon: str
+    color: str
 
 
 THEME_PACKS: list[ThemePack] = [
@@ -27,6 +29,8 @@ THEME_PACKS: list[ThemePack] = [
             "hunters, detailed primal armor and weapons, majestic natural landscapes with "
             "ancient ruins, dramatic lighting during monster encounters"
         ),
+        "icon": "🗡️",
+        "color": "#ff6b6b",
     },
     {
         "id": "cyberpunk",
@@ -42,6 +46,8 @@ THEME_PACKS: list[ThemePack] = [
             "advertisements floating above crowds, dark atmospheric shading with high contrast, "
             "futuristic urban decay"
         ),
+        "icon": "🌃",
+        "color": "#00d2ff",
     },
     {
         "id": "harry_potter",
@@ -57,6 +63,8 @@ THEME_PACKS: list[ThemePack] = [
             "warm wand glow illuminating faces, rich burgundy and gold tones, magical sparkles "
             "and spells rendered as light trails"
         ),
+        "icon": "🧙",
+        "color": "#9b59b6",
     },
     {
         "id": "pokemon",
@@ -71,6 +79,8 @@ THEME_PACKS: list[ThemePack] = [
             "Pokémon anime style with bright cheerful colors, cute and expressive creature "
             "designs, lush green fields and colorful gyms, clean bold outlines with soft shading"
         ),
+        "icon": "⚡",
+        "color": "#ffd93d",
     },
     {
         "id": "doraemon",
@@ -85,6 +95,8 @@ THEME_PACKS: list[ThemePack] = [
             "Classic Doraemon manga style with simple rounded linework, warm bright everyday "
             "colors, clean white backgrounds, expressive cartoon faces with dot eyes"
         ),
+        "icon": "🔵",
+        "color": "#4ecdc4",
     },
     {
         "id": "nba",
@@ -99,6 +111,8 @@ THEME_PACKS: list[ThemePack] = [
             "Dynamic sports photography style with high-speed freeze-frame action, dramatic court "
             "lighting from above, sweat and muscle texture detail, motion blur on fast breaks"
         ),
+        "icon": "🏀",
+        "color": "#ff8c42",
     },
     {
         "id": "steampunk",
@@ -113,6 +127,8 @@ THEME_PACKS: list[ThemePack] = [
             "Brass gears, copper pipes, and steam clouds in warm brown-copper tones, Victorian "
             "fashion with goggles and corsets, intricate mechanical details, sepia-tinted atmosphere"
         ),
+        "icon": "⚙️",
+        "color": "#cd8032",
     },
     {
         "id": "space_opera",
@@ -127,6 +143,8 @@ THEME_PACKS: list[ThemePack] = [
             "Deep space blue-purple nebulae as backdrop, sleek silver space stations with glowing "
             "engines, grand fleet formations, alien architecture with bioluminescent elements"
         ),
+        "icon": "🚀",
+        "color": "#6c5ce7",
     },
     {
         "id": "film_noir",
@@ -142,6 +160,8 @@ THEME_PACKS: list[ThemePack] = [
             "curling through light beams, rain-streaked windows, deep shadows, vintage suits "
             "and fedora hats"
         ),
+        "icon": "🔍",
+        "color": "#636e72",
     },
     {
         "id": "pixel_art",
@@ -157,6 +177,8 @@ THEME_PACKS: list[ThemePack] = [
             "with retro fonts, visible pixel grid, classic RPG UI elements like health bars "
             "and inventory screens"
         ),
+        "icon": "👾",
+        "color": "#00b894",
     },
     {
         "id": "chinese_ink",
@@ -172,6 +194,8 @@ THEME_PACKS: list[ThemePack] = [
             "space (liubai), ink gradient from deep black to pale gray, rice paper texture, "
             "subtle red seal stamps"
         ),
+        "icon": "🏔️",
+        "color": "#b2bec3",
     },
     {
         "id": "ukiyo_e",
@@ -185,6 +209,8 @@ THEME_PACKS: list[ThemePack] = [
             "Ukiyo-e woodblock print style with bold flat color areas, distinctive wave patterns, "
             "intricate kimono fabric designs, strong outlines, Mt. Fuji in backgrounds"
         ),
+        "icon": "🌊",
+        "color": "#e17055",
     },
     {
         "id": "ghibli",
@@ -199,8 +225,10 @@ THEME_PACKS: list[ThemePack] = [
             "Studio Ghibli's signature hand-painted watercolor backgrounds with soft golden light, "
             "lush green countryside, towering cloud-filled skies, gentle wind flowing through grass"
         ),
+        "icon": "🌿",
+        "color": "#a8e6cf",
     },
-{
+    {
         "id": "vaporwave",
         "name_zh": "蒸汽波",
         "name_en": "Vaporwave",
@@ -214,6 +242,8 @@ THEME_PACKS: list[ThemePack] = [
             "palm trees against grid floors, retro computer UI elements, VHS scan lines, "
             "neon-cool color palette"
         ),
+        "icon": "🌴",
+        "color": "#f093fb",
     },
     {
         "id": "street_graffiti",
@@ -229,6 +259,8 @@ THEME_PACKS: list[ThemePack] = [
             "brick walls, stencil-cut edges, paint splatter effects, chainlink fences and "
             "concrete urban textures"
         ),
+        "icon": "🎨",
+        "color": "#fd79a8",
     },
     {
         "id": "medieval",
@@ -244,6 +276,8 @@ THEME_PACKS: list[ThemePack] = [
             "heraldic armor detail, castle battlements, parchment texture background, rich "
             "crimson and royal blue colors"
         ),
+        "icon": "⚔️",
+        "color": "#ffeaa7",
     },
     {
         "id": "post_apocalyptic",
@@ -258,13 +292,15 @@ THEME_PACKS: list[ThemePack] = [
             "Dusty yellow-brown wasteland tones, rusted metal and crumbling concrete, makeshift "
             "armor from scrap parts, gas masks and goggles, barren desert stretching to the horizon"
         ),
+        "icon": "☢️",
+        "color": "#b8860b",
     },
 ]
 
 
 def get_random_theme() -> ThemePack:
     """Return a randomly selected theme pack."""
-    return random.choice(THEME_PACKS)
+    return secrets.choice(THEME_PACKS)
 
 
 def get_theme_by_id(theme_id: str) -> ThemePack | None:
