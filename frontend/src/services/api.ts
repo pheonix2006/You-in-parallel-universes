@@ -1,4 +1,4 @@
-import type { ScriptResponse, ScriptData, ComicResponse, HistoryResponse } from '../types';
+import type { ScriptResponse, ScriptData, ComicResponse, HistoryResponse, ThemeMeta } from '../types';
 import { API_BASE_URL, API_ENDPOINTS, TIMEOUTS } from '../constants';
 
 // ---------------------------------------------------------------------------
@@ -32,6 +32,18 @@ export async function fetchConfig(): Promise<void> {
   } catch {
     // 获取失败时保持默认值
   }
+}
+
+// ---------------------------------------------------------------------------
+// Themes
+// ---------------------------------------------------------------------------
+
+export async function fetchThemes(): Promise<{ code: number; data: ThemeMeta[] }> {
+  return request<{ code: number; data: ThemeMeta[] }>(
+    API_ENDPOINTS.THEMES,
+    { method: 'GET', headers: { 'Content-Type': 'application/json' } },
+    10_000,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -190,12 +202,16 @@ export async function generate(
   onError: (msg: string) => void,
   onTheme?: (theme: { theme_id: string; theme_name_zh: string }) => void,
   capturedImage?: string,
+  themeId?: string,
 ): Promise<void> {
   const url = `${API_BASE_URL}${API_ENDPOINTS.GENERATE}`;
   const resp = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ captured_image: capturedImage ?? '' }),
+    body: JSON.stringify({
+      captured_image: capturedImage ?? '',
+      theme_id: themeId ?? '',
+    }),
     signal: AbortSignal.timeout(dynamicTimeouts.script + dynamicTimeouts.comic),
   });
 
