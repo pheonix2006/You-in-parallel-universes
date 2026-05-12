@@ -14,7 +14,7 @@ class TestBuildScriptContext:
         settings = Settings()
         system_prompt, blacklist = build_script_context(settings)
         assert isinstance(system_prompt, str)
-        assert "comic scriptwriter" in system_prompt
+        assert "漫画编剧" in system_prompt
 
     def test_blacklist_items_in_prompt(self, tmp_data_dir):
         from app.config import Settings
@@ -24,7 +24,7 @@ class TestBuildScriptContext:
         with patch("app.services.script_service.SlangBlacklist", return_value=mock_bl):
             prompt, _ = build_script_context(settings)
         assert "Old Slang A" in prompt
-        assert "DO NOT pick" in prompt
+        assert "不要选择以下已使用过的表达" in prompt
 
     def test_world_setting_passed_to_prompt(self, tmp_data_dir):
         """world_setting 参数传入后出现在 prompt 中。"""
@@ -35,7 +35,7 @@ class TestBuildScriptContext:
         with patch("app.services.script_service.SlangBlacklist", return_value=mock_bl):
             prompt, _ = build_script_context(settings, world_setting="A neon-lit megacity")
         assert "A neon-lit megacity" in prompt
-        assert "5. The story is set in the following world" in prompt
+        assert "世界设定" in prompt
 
     def test_no_world_setting_no_extra_rule(self, tmp_data_dir):
         """不传 world_setting 时 prompt 不包含世界设定规则。"""

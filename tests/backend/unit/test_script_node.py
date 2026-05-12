@@ -196,7 +196,7 @@ async def test_script_node_uses_blacklist_in_prompt(tmp_data_dir):
         await script_node({"trigger": "ok_gesture"}, _make_config(settings))
     assert "Old A" in captured["sp"]
     assert "Old B" in captured["sp"]
-    assert "DO NOT pick" in captured["sp"]
+    assert "不要选择以下已使用过的表达" in captured["sp"]
 
 
 @pytest.mark.asyncio
@@ -222,7 +222,7 @@ async def test_script_node_empty_blacklist_uses_base_prompt(tmp_data_dir):
         MockClient.extract_json_from_content = staticmethod(lambda c: json.loads(c))
         await script_node({"trigger": "ok_gesture"}, _make_config(settings))
     assert captured == base_prompt
-    assert "DO NOT pick" not in captured
+    assert "不要选择以下已使用过的表达" not in captured
 
 
 @pytest.mark.asyncio
@@ -248,7 +248,7 @@ async def test_script_node_with_theme_id_injects_world_setting(tmp_data_dir):
             _make_config(settings),
         )
     assert "neon-lit megacity" in captured["sp"]
-    assert "The story is set in the following world" in captured["sp"]
+    assert "世界设定" in captured["sp"]
     assert result["slang"] == "Test"
 
 
@@ -278,7 +278,7 @@ async def test_script_node_with_unknown_theme_id_no_world_setting(tmp_data_dir):
             _make_config(settings),
         )
     assert captured == base_prompt
-    assert "The story is set in the following world" not in captured
+    assert "世界设定" not in captured
 
 
 @pytest.mark.asyncio

@@ -6,11 +6,11 @@ class TestScriptPrompt:
     def test_prompt_contains_key_instructions(self):
         assert "JSON" in SCRIPT_SYSTEM_PROMPT_TEMPLATE
         assert "panel_count" in SCRIPT_SYSTEM_PROMPT_TEMPLATE
-        assert "English" in SCRIPT_SYSTEM_PROMPT_TEMPLATE
-        assert "visual storytelling" in SCRIPT_SYSTEM_PROMPT_TEMPLATE
+        assert "英文" in SCRIPT_SYSTEM_PROMPT_TEMPLATE
+        assert "叙事弧线" in SCRIPT_SYSTEM_PROMPT_TEMPLATE
 
     def test_prompt_allows_flexible_panel_count(self):
-        assert "3 to 6" in SCRIPT_SYSTEM_PROMPT_TEMPLATE
+        assert "3到6格" in SCRIPT_SYSTEM_PROMPT_TEMPLATE
 
     def test_prompt_requests_correct_json_format(self):
         assert '"slang"' in SCRIPT_SYSTEM_PROMPT_TEMPLATE
@@ -37,8 +37,8 @@ class TestBuildComicPrompt:
             panels=panels,
         )
         assert "Curiosity killed the cat" in prompt
-        assert "manga" in prompt
-        assert "4-panel" in prompt
+        assert "漫画" in prompt
+        assert "4格" in prompt
         assert "2x2" in prompt
         assert "16:9" in prompt
         assert "Cat: Meow" in prompt
@@ -65,7 +65,7 @@ class TestBuildComicPrompt:
     def test_layout_description_for_4_panels(self):
         p4 = [{"scene": "x", "dialogue": ""}] * 4
         prompt = build_comic_prompt("s", "o", "e", p4)
-        assert "2x2 grid" in prompt
+        assert "2x2 网格" in prompt
         assert "16:9" in prompt
 
     def test_dialogue_truncation(self):
@@ -111,8 +111,8 @@ class TestBuildComicPrompt:
             panels=panels,
             has_reference_image=True,
         )
-        assert "reference photo" in prompt
-        assert "hairstyle" in prompt
+        assert "参考照片" in prompt
+        assert "发型" in prompt
         assert count_tokens(prompt) <= MAX_PROMPT_TOKENS
 
     def test_without_reference_image_no_character_guidance(self):
@@ -129,12 +129,12 @@ class TestBuildComicPrompt:
             panels=panels,
             has_reference_image=False,
         )
-        assert "reference photo" not in prompt
+        assert "参考照片" not in prompt
 
     def test_default_has_reference_image_is_false(self):
         panels = [{"scene": "x", "dialogue": ""}] * 4
         prompt = build_comic_prompt("s", "o", "e", panels)
-        assert "reference photo" not in prompt
+        assert "参考照片" not in prompt
 
     def test_visual_style_replaces_default_footer(self):
         """When visual_style is provided, it replaces the default manga footer."""
@@ -144,19 +144,19 @@ class TestBuildComicPrompt:
             visual_style="Neon cyberpunk art with glowing lights",
         )
         assert "Neon cyberpunk art with glowing lights" in prompt
-        assert "clean manga line art" not in prompt
+        assert "简洁漫画线稿" not in prompt
 
     def test_empty_visual_style_uses_default_footer(self):
         """When visual_style is empty string, default manga footer is used."""
         panels = [{"scene": "x", "dialogue": ""}] * 4
         prompt = build_comic_prompt("s", "o", "e", panels, visual_style="")
-        assert "clean manga line art" in prompt
+        assert "简洁漫画线稿" in prompt
 
     def test_no_visual_style_uses_default_footer(self):
         """When visual_style is not provided, default manga footer is used."""
         panels = [{"scene": "x", "dialogue": ""}] * 4
         prompt = build_comic_prompt("s", "o", "e", panels)
-        assert "clean manga line art" in prompt
+        assert "简洁漫画线稿" in prompt
 
     def test_visual_style_within_token_limit(self):
         """Prompt with custom visual_style should still be within token limit."""
@@ -226,13 +226,13 @@ class TestCondensePrompt:
     def test_prompt_contains_role_definition(self):
         """CONDENSE_SYSTEM_PROMPT should define the comic script editor role."""
         from app.prompts.condense_prompt import CONDENSE_SYSTEM_PROMPT
-        assert "comic script editor" in CONDENSE_SYSTEM_PROMPT
+        assert "漫画脚本编辑" in CONDENSE_SYSTEM_PROMPT
 
     def test_prompt_contains_condensing_rules(self):
         """CONDENSE_SYSTEM_PROMPT should contain word count rules."""
         from app.prompts.condense_prompt import CONDENSE_SYSTEM_PROMPT
-        assert "30 words" in CONDENSE_SYSTEM_PROMPT
-        assert "12 words" in CONDENSE_SYSTEM_PROMPT
+        assert "30个词" in CONDENSE_SYSTEM_PROMPT
+        assert "12个词" in CONDENSE_SYSTEM_PROMPT
 
     def test_prompt_preserves_fields(self):
         """CONDENSE_SYSTEM_PROMPT should say to keep slang, origin, explanation unchanged."""
@@ -254,16 +254,16 @@ class TestBuildSystemPrompt:
         """P-01: 空黑名单返回模板 prompt，无黑名单区块"""
         result = build_system_prompt([])
         assert "JSON" in result
-        assert "3 to 6" in result
-        assert "DO NOT pick" not in result
+        assert "3到6格" in result
+        assert "不要选择以下已使用过的表达" not in result
 
     def test_non_empty_blacklist_injects_section(self):
         """P-02: 有黑名单时注入已用俚语区块"""
         result = build_system_prompt(["Break a leg", "Curiosity killed the cat"])
-        assert "DO NOT pick" in result
+        assert "不要选择以下已使用过的表达" in result
         assert "Break a leg" in result
         assert "Curiosity killed the cat" in result
-        assert "DIFFERENT" in result
+        assert "与上述列表不同" in result
 
     def test_result_is_valid_complete_prompt_string(self):
         """P-03: 返回值是合法的完整 prompt 字符串"""
@@ -275,7 +275,7 @@ class TestBuildSystemPrompt:
     def test_single_item_blacklist(self):
         result = build_system_prompt(["Only one"])
         assert "1. Only one" in result
-        assert "DO NOT pick" in result
+        assert "不要选择以下已使用过的表达" in result
 
     def test_many_items_blacklist(self):
         items = [f"Slang-{i}" for i in range(50)]
@@ -283,37 +283,38 @@ class TestBuildSystemPrompt:
         for item in items:
             assert item in result
 
-    def test_world_setting_injected_as_rule_5(self):
-        """world_setting 出现时作为 rule 5 注入。"""
+    def test_world_setting_injected_as_section(self):
+        """world_setting 出现时作为独立世界设定章节注入。"""
         result = build_system_prompt([], world_setting="A cyberpunk megacity")
-        assert "5. The story is set in the following world: A cyberpunk megacity" in result
-        assert "naturally fit this world" in result
+        assert "世界设定" in result
+        assert "A cyberpunk megacity" in result
+        assert "自然融入该世界" in result
 
-    def test_world_setting_absent_no_extra_rule(self):
-        """无 world_setting 时不注入额外规则。"""
+    def test_world_setting_absent_no_section(self):
+        """无 world_setting 时不注入世界设定章节。"""
         result = build_system_prompt([], world_setting="")
-        assert "The story is set in the following world" not in result
+        assert "世界设定" not in result
 
-    def test_world_setting_with_blacklist_numbering(self):
-        """有 world_setting 时黑名单变为 rule 6。"""
+    def test_world_setting_with_blacklist(self):
+        """有 world_setting 时黑名单仍为规则 3。"""
         result = build_system_prompt(
             ["Old slang"],
             world_setting="A cyberpunk megacity",
         )
-        assert "5. The story is set in the following world: A cyberpunk megacity" in result
-        assert "6. DO NOT pick" in result
+        assert "世界设定" in result
+        assert "A cyberpunk megacity" in result
+        assert "3. 不要选择以下已使用过的表达" in result
         assert "Old slang" in result
 
-    def test_no_world_setting_blacklist_is_rule_5(self):
-        """无 world_setting 时黑名单为 rule 5。"""
+    def test_no_world_setting_blacklist_is_rule_3(self):
+        """无 world_setting 时黑名单为规则 3。"""
         result = build_system_prompt(["Old slang"])
-        assert "5. DO NOT pick" in result
-        assert "The story is set in the following world" not in result
+        assert "3. 不要选择以下已使用过的表达" in result
+        assert "世界设定" not in result
 
-    def test_world_setting_no_blacklist_only_rule_5(self):
-        """有 world_setting 但无黑名单时只有 rule 5。"""
+    def test_world_setting_no_blacklist_only_section(self):
+        """有 world_setting 但无黑名单时只有世界设定章节。"""
         result = build_system_prompt([], world_setting="Ancient Egypt")
-        assert "5. The story is set in the following world: Ancient Egypt" in result
-        assert "DO NOT pick" not in result
-        assert "6. DO NOT" not in result
-        assert "6. The story" not in result
+        assert "世界设定" in result
+        assert "Ancient Egypt" in result
+        assert "不要选择以下已使用过的表达" not in result

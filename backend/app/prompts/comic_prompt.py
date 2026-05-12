@@ -93,8 +93,15 @@ def build_comic_prompt(
     # Fixed parts of the prompt
     header = (
         f"一幅 {panel_count}格 {layout} 漫画条，16:9 横版。"
-        f'标题："{slang}"（{origin}）。所有场景为现代设定。'
+        f'标题："{slang}"（{origin}）。'
     )
+    if visual_style:
+        header += f"风格：{visual_style}。"
+    else:
+        header += (
+            "风格：简洁漫画线稿，暖色调，清晰的画格边框，"
+            "白色间距，对话气泡。"
+        )
     character_guidance = ""
     if has_reference_image:
         character_guidance = (
@@ -102,13 +109,7 @@ def build_comic_prompt(
             "相同的发型、服装和整体外貌，以漫画/连环画风格绘制。"
         )
     full_header = header + character_guidance
-    if visual_style:
-        footer = f" 风格：{visual_style}。"
-    else:
-        footer = (
-            " 风格：简洁漫画线稿，暖色调，清晰的画格边框，"
-            "白色间距，对话气泡。"
-        )
+    footer = ""
 
     # Stage 1: full dialogue, progressively shrink scene descriptions
     scene_only_levels = [120, 80, 60, 40]
