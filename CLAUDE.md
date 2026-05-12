@@ -4,7 +4,7 @@
 
 ## Project Overview
 
-**SlangToon** is an AI-powered slang comic generator + **art gallery** for exhibition: user makes OK gesture via camera -> GLM-4.6V generates random slang (auto-deduplicated) + 3-6 panel comic script -> user previews script -> confirmed -> Qwen Image 2.0 generates comic strip -> display/download. **Idle 20s auto-enters art gallery mode**, Wave gesture to wake.
+**SlangToon** is an AI-powered **free story comic generator** + **art gallery** for exhibition: user makes OK gesture via camera -> LLM observes photo (expression/posture) + random theme pack world -> generates fun 3-6 panel comic story -> user previews -> confirmed -> Image Gen produces comic strip -> display/download. **Idle 20s auto-enters art gallery mode**, Wave gesture to wake.
 
 ### Tech Stack
 
@@ -22,7 +22,7 @@
 ### Core Workflow
 
 ```
-Camera -> OK gesture -> GLM-4.6V generates slang + script (deduplicated) -> User preview -> Confirmed -> Qwen/Gemini/GPT-Image-2 generates image
+Camera -> OK gesture -> LLM observes photo + theme world -> generates fun story + 3-6 panel script -> User preview -> Confirmed -> Image Gen produces image
      -> Display comic -> [20s idle] -> Art Gallery (history carousel) -> [Wave] -> Back to camera
 ```
 
@@ -75,7 +75,7 @@ SlangToon/
 │       ├── dependencies.py       # FastAPI DI
 │       ├── logging_config.py     # Logging (file + console + request_id)
 │       ├── middleware.py         # RequestIdMiddleware
-│       ├── slang_blacklist.py    # Slang dedup blacklist (JSON, max 50)
+│       ├── slang_blacklist.py    # [DELETED] blacklist removed — story generation no longer uses dedup
 │       ├── routers/
 │       │   ├── script.py         # POST /api/generate-script
 │       │   ├── comic.py          # POST /api/generate-comic
@@ -105,13 +105,13 @@ SlangToon/
 │       │   ├── trace_store.py          # Trace file storage + retention
 │       │   └── trace_collector.py      # Trace invocation wrapper
 │       ├── nodes/                      # LangGraph nodes
-│       │   ├── script_node.py          # Generate slang + script (blacklist integrated)
+│       │   ├── script_node.py          # Generate story + script (deprecated, uses llm.chat only)
 │       │   ├── prompt_node.py          # Build visual prompt from panels
 │       │   ├── condense_node.py        # Truncate prompt if > 950 tokens
 │       │   ├── comic_node.py           # Image gen (2688x1536, 16:9)
 │       │   └── save_node.py            # Save image + history record
 │       └── prompts/
-│           ├── script_prompt.py        # Slang + script system prompt (blacklist)
+│           ├── script_prompt.py        # Story + script system prompt (photo analysis + theme world)
 │           ├── comic_prompt.py         # Visual composition prompt + token counting
 │           └── condense_prompt.py      # Prompt condensation
 ├── frontend/                     # React 19 + TypeScript + Vite
@@ -163,12 +163,12 @@ SlangToon/
 ### Backend Module Dependencies
 
 ```
-routers/  -->  services/  -->  (llm_client | image_gen/ | prompts/ | slang_blacklist | storage/)  -->  schemas/ + config
-              graphs/    -->  nodes/  -->  (services | prompts | slang_blacklist)
+routers/  -->  services/  -->  (llm_client | image_gen/ | prompts/ | storage/)  -->  schemas/ + config
+              graphs/    -->  nodes/  -->  (services | prompts)
 ```
 
 **Two LangGraph Pipelines:**
-1. **ScriptGraph**: `START -> script_node -> END` — generates slang + 3-6 panel script
+1. **ScriptGraph**: `START -> script_node -> END` — generates story + 3-6 panel script from photo + theme
 2. **ComicGraph**: `START -> prompt_node -> [condense_node if >950 tokens] -> comic_node -> save_node -> END` — builds visual prompt, generates 16:9 image, saves
 
 ---
@@ -197,7 +197,7 @@ routers/  -->  services/  -->  (llm_client | image_gen/ | prompts/ | slang_black
 - **panel_count**: 3-6 (for 2x2/2x3 grid layouts)
 - **Vite proxy**: `/api` and `/data` -> `http://localhost:8889`
 - **Comic storage**: `data/comics/YYYY-MM-DD/{uuid}.png`
-- **Blacklist storage**: `data/slang_blacklist.json` (max 50)
+- **Comic storage**: `data/comics/YYYY-MM-DD/{uuid}.png`
 - **Image size**: 2688x1536 (16:9 landscape)
 
 ### Error Codes

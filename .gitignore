@@ -38,6 +38,7 @@ tests/manual/output/
 tests/manual/*.png
 tests/manual/*.jpg
 tests/manual/*.webp
+tests/fixtures/full_pipeline/images/
 
 # Playwright MCP cache
 .playwright-mcp/
