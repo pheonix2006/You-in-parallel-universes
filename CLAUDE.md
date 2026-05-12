@@ -12,7 +12,7 @@
 |-------|------|
 | Frontend | React 19, TypeScript 5.7 (strict), Vite 6, Tailwind CSS 4 |
 | Backend | FastAPI, Python 3.12, LangGraph |
-| Gesture | MediaPipe Hands (OK / Open Palm / Wave) |
+| Gesture | MediaPipe Hands (OK / Peace / Open Palm / Wave) |
 | Text LLM | GLM-4.6V (Zhipu BigModel, OpenAI-compatible) |
 | Image Gen | Qwen Image 2.0 (DashScope) / Gemini 3.1 Flash (OpenRouter) / GPT-Image-2 (Replicate) — provider switchable |
 | Package | `uv` (Python), `npm` (Frontend) |
@@ -26,7 +26,7 @@ Camera -> OK gesture -> /api/generate (SSE) -> theme -> thinking -> script -> co
      -> Display comic -> [20s idle] -> Art Gallery (history carousel) -> [Wave] -> Back to camera
 ```
 
-### Frontend State Machine (7 states)
+### Frontend State Machine (8 states)
 
 ```
                     +-- 20s idle --> GALLERY
@@ -34,16 +34,27 @@ Camera -> OK gesture -> /api/generate (SSE) -> theme -> thinking -> script -> co
                     |         [Wave]    |    | 8s auto-rotate
                     |                   v    |
   CAMERA_READY ---[OK]---> SCRIPT_LOADING ---> SCRIPT_PREVIEW
-       ^                  |fail                 |               | [Generate]
-       |                  v                     v               v
-       |            CAMERA_READY        COMIC_GENERATING    COMIC_READY
-       |                                                        |
-       +------------------------ COMIC_READY <-----------------+
-                          |
-                     [New Slang / open_palm]
-                          |
-                          v
-                   CAMERA_READY / HISTORY
+       ^  |              |fail                 |               | [Generate]
+       |  |              v                     v               v
+       |  |        CAMERA_READY        COMIC_GENERATING    COMIC_READY
+       |  |                                                       |
+       |  +------------------------ COMIC_READY <----------------+
+       |  |                          |
+       |  |                     [New Slang / open_palm]
+       |  |                          |
+       |  |                          v
+       |  |                   CAMERA_READY / HISTORY
+       |  |
+       |  +--[Peace]--> THEME_DRAW (CSGO-style theme draw)
+       |                     |    ^
+       |    [Peace] re-draw -+    |
+       |                     |
+       |    [OK] --> COUNTDOWN (with drawn theme) --> SCRIPT_LOADING
+       |                     |
+       +----[Open Palm]------+
+       |                     |
+       |    15s idle --------+
+       +---------------------+
 ```
 
 **Gesture Mapping:**
@@ -51,10 +62,14 @@ Camera -> OK gesture -> /api/generate (SSE) -> theme -> thinking -> script -> co
 | Gesture | Current State | Target State |
 |---------|---------------|--------------|
 | OK | CAMERA_READY | SCRIPT_LOADING |
+| Peace | CAMERA_READY | THEME_DRAW (draw) |
+| Peace | THEME_DRAW | Re-draw |
+| OK | THEME_DRAW | COUNTDOWN (with drawn theme) |
+| Open Palm | THEME_DRAW | CAMERA_READY (cancel) |
 | Wave | GALLERY | CAMERA_READY |
 | Open Palm | any (non-generating) | CAMERA_READY |
 
-**Idle Rule**: `CAMERA_READY` / `COMIC_READY` idle 20s -> `GALLERY`
+**Idle Rule**: `CAMERA_READY` / `COMIC_READY` idle 20s -> `GALLERY`; `THEME_DRAW` idle 15s -> `CAMERA_READY`
 
 ### Requirements
 
@@ -79,6 +94,7 @@ SlangToon/
 │       │   ├── generate.py       # POST /api/generate (unified SSE endpoint)
 │       │   ├── comic.py          # POST /api/generate-comic (standalone)
 │       │   ├── history.py        # GET  /api/history
+│       │   ├── themes.py         # GET  /api/themes (theme metadata)
 │       │   └── traces.py         # GET  /api/traces
 │       ├── schemas/
 │       │   ├── common.py         # ApiResponse envelope + ErrorCode
@@ -121,9 +137,10 @@ SlangToon/
 │   ├── tsconfig.app.json         # strict: true
 │   └── src/
 │       ├── main.tsx
-│       ├── App.tsx               # Root: 7-state machine + idle timer + gallery
+│       ├── App.tsx               # Root: 8-state machine + idle timer + gallery
 │       ├── components/
 │       │   ├── CameraView/           # Camera feed + gesture overlay
+│       │   ├── ThemeDrawView/        # CSGO-style theme draw animation
 │       │   ├── ScriptPreview/        # Slang + panel preview
 │       │   ├── ComicDisplay/         # Fullscreen immersive comic + auto-fading labels
 │       │   ├── GalleryView/          # Fullscreen museum-style crossfade carousel
@@ -143,7 +160,7 @@ SlangToon/
 │       ├── services/
 │       │   └── api.ts                # Fetch wrapper + SSE generate() + legacy REST endpoints
 │       ├── types/
-│       │   └── index.ts              # AppState (7), GestureType (ok|open_palm|wave|none)
+│       │   └── index.ts              # AppState (8), GestureType (ok|peace|open_palm|wave|none)
 │       ├── constants/
 │       │   └── index.ts              # API_BASE_URL / ENDPOINTS / TIMEOUTS
 │       └── utils/
@@ -196,6 +213,7 @@ routers/  -->  services/  -->  (llm_client | image_gen/ | prompts/ | storage/)  
 | `/api/generate` | POST | `{ captured_image? }` | SSE stream: `theme -> thinking -> script -> comic -> done \| error` |
 | `/api/generate-comic` | POST | `{ slang, origin, explanation, panel_count, panels }` | `{ comic_url, thumbnail_url, history_id }` (standalone use) |
 | `/api/history` | GET | `?page&page_size` | `{ items, total, page, page_size, total_pages }` |
+| `/api/themes` | GET | - | `{ items: ThemePack[] }` |
 | `/api/traces` | GET | `?days&limit` | Trace records |
 | `/api/config` | GET | - | `{ script_timeout_s, comic_timeout_s }` |
 | `/health` | GET | - | `{ status, app }` |
@@ -267,7 +285,7 @@ def test_<method>_<scenario>_<expected>(): ...
 - React 19 function components + Hooks, Vite 6, Tailwind CSS 4
 - `tsconfig.app.json` strict: true
 - Component structure: one directory per component (`.tsx` + `.test.tsx`)
-- App-level state machine (7 states), no global state library
+- App-level state machine (8 states), no global state library
 - Gesture confirmation via `useGestureConfirm` hook (hold-to-activate pattern)
 
 ### Principles
