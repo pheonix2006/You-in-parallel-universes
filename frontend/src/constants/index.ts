@@ -6,6 +6,7 @@ export const API_ENDPOINTS = {
   GENERATE_SCRIPT_STREAM: '/api/generate-script-stream', // deprecated
   GENERATE_COMIC: '/api/generate-comic',         // kept for standalone use
   HISTORY: '/api/history',
+  THEMES: '/api/themes',
 } as const;
 
 export const TIMEOUTS = {

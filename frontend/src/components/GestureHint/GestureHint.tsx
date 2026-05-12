@@ -5,6 +5,7 @@ const GESTURE_EMOJI: Record<string, string> = {
   ok: '👌',
   open_palm: '🖐️',
   wave: '👋',
+  peace: '✌️',
 };
 
 interface GestureHintProps {
