@@ -19,6 +19,7 @@ import ErrorDisplay from './components/ErrorDisplay';
 import LoadingOrb from './components/LoadingOrb';
 import ThinkingDisplay from './components/ThinkingDisplay/ThinkingDisplay';
 import ThemeDrawView from './components/ThemeDrawView/ThemeDrawView';
+import ThemeConceptBackground from './components/ThemeConceptBackground/ThemeConceptBackground';
 
 function App() {
   const [appState, setAppState] = useState<AppState>(AppState.CAMERA_READY);
@@ -36,6 +37,8 @@ function App() {
   const [themes, setThemes] = useState<ThemeMeta[]>([]);
   const [drawnTheme, setDrawnTheme] = useState<ThemeMeta | null>(null);
   const [drawKey, setDrawKey] = useState(0);
+  // 当前活跃的主题 ID（用于生成阶段的背景展示）
+  const activeThemeId = scriptData?.theme_id || drawnTheme?.id || '';
 
   const appStateRef = useRef<AppState>(appState);
   const setAppStateSync = useCallback((newState: AppState) => {
@@ -304,7 +307,8 @@ function App() {
         {/* GENERATING */}
         {appState === AppState.GENERATING && (
           <PageTransition>
-            <div className="flex flex-col items-center justify-center py-16 gap-4">
+            <ThemeConceptBackground themeId={activeThemeId} />
+            <div className="relative z-10 flex flex-col items-center justify-center py-16 gap-4">
               {error ? (
                 <ErrorDisplay
                   message={error}
