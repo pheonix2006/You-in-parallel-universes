@@ -35,6 +35,7 @@ function App() {
   const [themeName, setThemeName] = useState('');
   const [themes, setThemes] = useState<ThemeMeta[]>([]);
   const [drawnTheme, setDrawnTheme] = useState<ThemeMeta | null>(null);
+  const [drawKey, setDrawKey] = useState(0);
 
   const appStateRef = useRef<AppState>(appState);
   const setAppStateSync = useCallback((newState: AppState) => {
@@ -164,7 +165,14 @@ function App() {
       case 'startNew': goHome(); break;
       case 'wakeUp': setAppStateSync(AppState.CAMERA_READY); break;
       case 'enterDraw':
-        if (themes.length > 0) setAppStateSync(AppState.THEME_DRAW);
+        if (themes.length > 0) {
+          setDrawKey((k) => k + 1);
+          setAppStateSync(AppState.THEME_DRAW);
+        }
+        break;
+      case 'reDraw':
+        setDrawnTheme(null);
+        setDrawKey((k) => k + 1);
         break;
       case 'confirmCountdown':
         if (drawnTheme) setAppStateSync(AppState.COUNTDOWN);
@@ -278,6 +286,7 @@ function App() {
         {/* THEME_DRAW */}
         {appState === AppState.THEME_DRAW && themes.length > 0 && (
           <ThemeDrawView
+            key={drawKey}
             themes={themes}
             onDrawComplete={(theme) => setDrawnTheme(theme)}
           />
