@@ -48,4 +48,10 @@ async def revise_node(state: WorkflowState, config: RunnableConfig) -> dict:
     return {
         "panels": revised_panels,
         "comic_prompt": "",
+        "_trace_input": {
+            "system_prompt": REVISE_SYSTEM_PROMPT,
+            "user_text": user_text,
+            "temperature": 0.3,
+            "original_panel_count": len(panels),
+        },
     }

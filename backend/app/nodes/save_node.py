@@ -45,4 +45,9 @@ async def save_node(state: WorkflowState, config: RunnableConfig) -> dict:
         "comic_url": urls["comic_url"],
         "thumbnail_url": urls["thumbnail_url"],
         "history_id": history_id,
+        "_trace_input": {
+            "slang": state["slang"],
+            "origin": state["origin"],
+            "panel_count": state["panel_count"],
+        },
     }

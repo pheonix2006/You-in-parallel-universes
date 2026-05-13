@@ -25,6 +25,11 @@ async def condense_node(state: WorkflowState, config: RunnableConfig) -> dict:
 
     # Try LLM condense
     llm = LLMClient(settings)
+    trace_input = {
+        "system_prompt": "condense",
+        "user_text_length": len(current_prompt),
+        "temperature": 0.3,
+    }
     try:
         from app.prompts.condense_prompt import CONDENSE_SYSTEM_PROMPT
 
@@ -33,6 +38,8 @@ async def condense_node(state: WorkflowState, config: RunnableConfig) -> dict:
             user_text=current_prompt,
             temperature=0.3,
         )
+        trace_input["system_prompt"] = CONDENSE_SYSTEM_PROMPT
+        trace_input["user_text"] = current_prompt
         condensed = LLMClient.extract_json_from_content(content)
         if condensed and "panels" in condensed:
             new_prompt = build_comic_prompt(
@@ -42,7 +49,7 @@ async def condense_node(state: WorkflowState, config: RunnableConfig) -> dict:
                 panels=condensed["panels"],
             )
             logger.info("LLM condense succeeded: prompt %d -> %d chars", len(current_prompt), len(new_prompt))
-            return {"comic_prompt": new_prompt}
+            return {"comic_prompt": new_prompt, "_trace_input": trace_input}
         logger.warning("LLM condense returned invalid structure, falling back to truncation")
     except Exception as exc:
         logger.warning("LLM condense failed, falling back to truncation: %s", exc)
@@ -50,4 +57,12 @@ async def condense_node(state: WorkflowState, config: RunnableConfig) -> dict:
     # Final fallback: hard truncation
     truncated = _truncate_prompt_to_tokens(current_prompt, MAX_PROMPT_TOKENS)
     logger.warning("Prompt hard-truncated to %d tokens", MAX_PROMPT_TOKENS)
-    return {"comic_prompt": truncated}
+    return {
+        "comic_prompt": truncated,
+        "_trace_input": {
+            "method": "hard_truncation",
+            "original_length": len(current_prompt),
+            "truncated_length": len(truncated),
+            "max_tokens": MAX_PROMPT_TOKENS,
+        },
+    }

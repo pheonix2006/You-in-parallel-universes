@@ -103,7 +103,8 @@ async def test_full_pipeline_unified(tmp_path, record_mode, fixtures_dir):
             pipeline_graph,
             {
                 "trigger": "ok_gesture",
-                "captured_image": reference_image if not record_mode else reference_image,
+                "captured_image": reference_image,
+                "reference_image": reference_image,
                 "theme_id": theme["id"],
                 "theme_name_zh": theme["name_zh"],
             },

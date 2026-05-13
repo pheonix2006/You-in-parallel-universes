@@ -34,4 +34,14 @@ async def prompt_node(state: WorkflowState, config: RunnableConfig) -> dict:
     logger.info(
         "Comic prompt built: %d characters", len(comic_prompt),
     )
-    return {"comic_prompt": comic_prompt}
+    return {
+        "comic_prompt": comic_prompt,
+        "_trace_input": {
+            "slang": state["slang"],
+            "origin": state["origin"],
+            "explanation": state["explanation"],
+            "panel_count": len(state["panels"]),
+            "visual_style": visual_style,
+            "has_reference_image": bool(state.get("reference_image")),
+        },
+    }

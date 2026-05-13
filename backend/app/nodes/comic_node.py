@@ -37,7 +37,14 @@ async def comic_node(state: WorkflowState, config: RunnableConfig) -> dict:
                 size=COMIC_SIZE,
             )
         logger.info("Comic image generated: %d characters", len(image_base64))
-        return {"image_base64": image_base64}
+        return {
+            "image_base64": image_base64,
+            "_trace_input": {
+                "comic_prompt": state["comic_prompt"],
+                "size": COMIC_SIZE,
+                "mode": "img2img" if reference_image else "text2img",
+            },
+        }
 
     except ImageGenApiError as exc:
         error_msg = str(exc).lower()
@@ -49,7 +56,15 @@ async def comic_node(state: WorkflowState, config: RunnableConfig) -> dict:
             )
             if retry_count <= 1:
                 # 返回重试标记，由 graph 路由到 revise_node
-                return {"sensitive_retry": retry_count}
+                return {
+                    "sensitive_retry": retry_count,
+                    "_trace_input": {
+                        "prompt_length": len(state["comic_prompt"]),
+                        "size": COMIC_SIZE,
+                        "mode": "img2img" if reference_image else "text2img",
+                        "error": str(exc),
+                    },
+                }
             # 已重试过，放弃
             logger.error("Image gen still sensitive after retry, giving up: %s", exc)
         raise

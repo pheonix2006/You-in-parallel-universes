@@ -21,6 +21,14 @@ class GraphExecutionError(Exception):
         super().__init__(str(original_error))
 
 
+def _extract_trace_input(output: dict | None) -> dict | None:
+    """Extract _trace_input from node output and remove it from the dict."""
+    if not output or "_trace_input" not in output:
+        return None
+    trace_input = output.pop("_trace_input")
+    return trace_input if trace_input else None
+
+
 def _sanitize_for_storage(data: dict) -> dict:
     """Sanitize data for trace storage: replace base64 images with placeholder.
 
@@ -70,6 +78,7 @@ async def invoke_with_trace(
     }
 
     final_state = dict(inputs)
+    node_start = datetime.now(UTC)
     try:
         async for chunk in graph.astream(
             inputs,
@@ -77,13 +86,23 @@ async def invoke_with_trace(
             stream_mode="updates",
         ):
             for node_name, output in chunk.items():
-                node_input = dict(final_state) if final_state else None
+                now = datetime.now(UTC)
+                duration = (now - node_start).total_seconds() * 1000
+                node_start = now
+
+                # Extract _trace_input (node-level actual inputs) before sanitizing
+                trace_input = _extract_trace_input(output)
+                reasoning = output.pop("reasoning_content", None) if output else None
+                sanitized_output = _sanitize_for_storage(output) if output else None
+
                 records.append(
                     NodeRecord(
                         name=node_name,
-                        input=_sanitize_for_storage(node_input) if node_input else None,
-                        output=_sanitize_for_storage(output) if output else None,
-                        timestamp=datetime.now(UTC).isoformat(),
+                        input=_sanitize_for_storage(trace_input) if trace_input else None,
+                        output=sanitized_output,
+                        reasoning_content=reasoning,
+                        timestamp=now.isoformat(),
+                        duration_ms=round(duration, 1),
                     )
                 )
                 if output:
@@ -148,6 +167,7 @@ async def stream_with_trace(
 
     final_state = dict(inputs)
     status = "success"
+    node_start = datetime.now(UTC)
 
     try:
         async for chunk in graph.astream(
@@ -162,16 +182,23 @@ async def stream_with_trace(
 
             if mode == "updates" and isinstance(data, dict):
                 for node_name, output in data.items():
-                    node_input = dict(final_state) if final_state else None
-                    sanitized_input = _sanitize_for_storage(node_input) if node_input else None
+                    now = datetime.now(UTC)
+                    duration = (now - node_start).total_seconds() * 1000
+                    node_start = now
+
+                    # Extract _trace_input (node-level actual inputs) before sanitizing
+                    trace_input = _extract_trace_input(output)
+                    reasoning = output.pop("reasoning_content", None) if output else None
                     sanitized_output = _sanitize_for_storage(output) if output else None
 
                     records.append(
                         NodeRecord(
                             name=node_name,
-                            input=sanitized_input,
+                            input=_sanitize_for_storage(trace_input) if trace_input else None,
                             output=sanitized_output,
-                            timestamp=datetime.now(UTC).isoformat(),
+                            reasoning_content=reasoning,
+                            timestamp=now.isoformat(),
+                            duration_ms=round(duration, 1),
                         )
                     )
                     if output:

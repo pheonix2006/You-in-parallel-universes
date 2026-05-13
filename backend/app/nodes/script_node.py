@@ -82,4 +82,11 @@ async def script_node(state: WorkflowState, config: RunnableConfig) -> dict:
         "panels": data["panels"],
         "theme_id": theme["id"],
         "theme_name_zh": theme["name_zh"],
+        "reasoning_content": reasoning_text,
+        "_trace_input": {
+            "system_prompt": system_prompt,
+            "user_text": _USER_TEXT,
+            "temperature": 0.9,
+            "has_image": bool(image_base64),
+        },
     }
