@@ -19,7 +19,7 @@ import ErrorDisplay from './components/ErrorDisplay';
 import LoadingOrb from './components/LoadingOrb';
 import ThinkingDisplay from './components/ThinkingDisplay/ThinkingDisplay';
 import ThemeDrawView from './components/ThemeDrawView/ThemeDrawView';
-import ThemeConceptBackground from './components/ThemeConceptBackground/ThemeConceptBackground';
+import ThemeSlideshow from './components/ThemeSlideshow/ThemeSlideshow';
 
 function App() {
   const [appState, setAppState] = useState<AppState>(AppState.CAMERA_READY);
@@ -307,33 +307,26 @@ function App() {
         {/* GENERATING */}
         {appState === AppState.GENERATING && (
           <PageTransition>
-            <ThemeConceptBackground themeId={activeThemeId} />
-            <div className="relative z-10 flex flex-col items-center justify-center py-16 gap-4">
-              {error ? (
-                <ErrorDisplay
-                  message={error}
-                  onRetry={goHome}
-                  retryText="Try Again"
-                />
-              ) : (
-                <>
-                  <LoadingOrb
-                    label={generatingPhase === 'thinking' ? 'THINKING' : 'CREATING'}
-                    subtext={
-                      generatingPhase === 'thinking'
-                        ? 'AI 正在构思剧本 / AI is crafting your story...'
-                        : themeName
-                          ? `正在以 ${themeName} 风格创作 / Painting in ${themeName} style...`
-                          : '正在生成漫画 / Bringing your comic to life...'
-                    }
-                  />
-                  <ThinkingDisplay
-                    text={thinkingText}
-                    isActive={generatingPhase === 'thinking'}
-                  />
-                </>
-              )}
-            </div>
+            {generatingPhase === 'comic' && activeThemeId ? (
+              <ThemeSlideshow themeId={activeThemeId} themeName={themeName} />
+            ) : (
+              <div className="relative z-10 flex flex-col items-center justify-center py-16 gap-4">
+                  {error ? (
+                    <ErrorDisplay message={error} onRetry={goHome} retryText="Try Again" />
+                  ) : (
+                    <>
+                      <LoadingOrb
+                        label="THINKING"
+                        subtext="AI 正在构思剧本 / AI is crafting your story..."
+                      />
+                      <ThinkingDisplay
+                        text={thinkingText}
+                        isActive={generatingPhase === 'thinking'}
+                      />
+                    </>
+                  )}
+                </div>
+            )}
           </PageTransition>
         )}
 

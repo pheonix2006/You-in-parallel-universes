@@ -78,3 +78,12 @@ export interface ThemeMeta {
   icon: string;
   color: string;
 }
+
+export interface SlideData {
+  index: number;
+  role: string;
+  text: string;
+  image_hint: string;
+  image_prompt: string;
+  approved: boolean;
+}
