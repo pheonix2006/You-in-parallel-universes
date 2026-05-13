@@ -18,7 +18,7 @@ export default function ThemeConceptBackground({ themeId }: ThemeConceptBackgrou
   return (
     <div className="fixed inset-0 z-0">
       <img
-        src={`/assets/themes/${themeId}/concept_thumb.png`}
+        src={`/assets/themes/${themeId}/concept.png`}
         alt=""
         className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-700 ${
           loaded ? 'opacity-100' : 'opacity-0'
