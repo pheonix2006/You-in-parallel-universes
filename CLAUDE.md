@@ -137,9 +137,15 @@ SlangToon/
 │   └── assets/                         # 预生成静态素材
 │       └── themes/                     # 按主题 ID 组织
 │           └── {theme_id}/
-│               ├── concept.png         # 全尺寸概念图（.gitignore）
+│               ├── concept.png         # 全尺寸概念图（THEME_DRAW 用）
 │               ├── concept_thumb.png   # 缩略图
-│               └── meta.json           # prompt + 参数 + 审核状态
+│               ├── meta.json           # prompt + 参数 + 审核状态
+│               └── slides/             # 预生成幻灯片（COMIC_GENERATING 用）
+│                   ├── slide_1.png + slide_1.json
+│                   ├── slide_2.png + slide_2.json
+│                   ├── slide_3.png + slide_3.json
+│                   ├── slide_4.png + slide_4.json
+│                   └── slide_5.png + slide_5.json
 ├── frontend/                     # React 19 + TypeScript + Vite
 │   ├── vite.config.ts            # Vite config + API proxy -> localhost:8889
 │   ├── tsconfig.app.json         # strict: true
@@ -150,6 +156,7 @@ SlangToon/
 │       │   ├── CameraView/           # Camera feed + gesture overlay
 │       │   ├── ThemeDrawView/        # CSGO-style theme draw animation
 │       │   ├── ThemeConceptBackground/ # 主题概念图全屏背景（GENERATING 状态展示）
+│       │   ├── ThemeSlideshow/          # COMIC_GENERATING 阶段的沉浸式图文幻灯片
 │       │   ├── ScriptPreview/        # Slang + panel preview
 │       │   ├── ComicDisplay/         # Fullscreen immersive comic + auto-fading labels
 │       │   ├── GalleryView/          # Fullscreen museum-style crossfade carousel
@@ -347,6 +354,15 @@ cd backend && uv run python scripts/generate_theme_assets.py --theme cyberpunk  
 cd backend && uv run python scripts/generate_theme_assets.py --status       # 查看状态
 cd backend && uv run python scripts/generate_theme_assets.py --approve <id> # 审核通过
 cd backend && uv run python scripts/generate_theme_assets.py --theme <id> --prompt "..." --force  # 自定义 prompt 重跑
+
+# 主题幻灯片素材生成
+cd backend && uv run python scripts/generate_theme_assets.py --slides --all                 # 为所有主题生成 slides
+cd backend && uv run python scripts/generate_theme_assets.py --slides --theme cyberpunk     # 单个主题
+cd backend && uv run python scripts/generate_theme_assets.py --slides --theme cyberpunk --force  # 覆盖
+cd backend && uv run python scripts/generate_theme_assets.py --slides --theme cyberpunk --text-only   # 仅重写文案
+cd backend && uv run python scripts/generate_theme_assets.py --slides --theme cyberpunk --image-only  # 仅重生图片
+cd backend && uv run python scripts/generate_theme_assets.py --approve-slides cyberpunk     # 审核通过所有 slides
+cd backend && uv run python scripts/generate_theme_assets.py --approve-slide cyberpunk 1    # 审核通过单张 slide
 ```
 
 ---
