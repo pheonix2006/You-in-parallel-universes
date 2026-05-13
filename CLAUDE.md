@@ -132,6 +132,14 @@ SlangToon/
 │           ├── condense_prompt.py      # Prompt condensation
 │           ├── revise_prompt.py        # Sensitive content revision prompt
 │           └── theme_packs.py          # Theme pack definitions (world_setting + visual_style)
+│   ├── scripts/                        # 离线工具脚本
+│   │   └── generate_theme_assets.py   # 主题概念图预生成 CLI（需从 backend/ 目录运行）
+│   └── assets/                         # 预生成静态素材
+│       └── themes/                     # 按主题 ID 组织
+│           └── {theme_id}/
+│               ├── concept.png         # 全尺寸概念图（.gitignore）
+│               ├── concept_thumb.png   # 缩略图
+│               └── meta.json           # prompt + 参数 + 审核状态
 ├── frontend/                     # React 19 + TypeScript + Vite
 │   ├── vite.config.ts            # Vite config + API proxy -> localhost:8889
 │   ├── tsconfig.app.json         # strict: true
@@ -141,6 +149,7 @@ SlangToon/
 │       ├── components/
 │       │   ├── CameraView/           # Camera feed + gesture overlay
 │       │   ├── ThemeDrawView/        # CSGO-style theme draw animation
+│       │   ├── ThemeConceptBackground/ # 主题概念图全屏背景（GENERATING 状态展示）
 │       │   ├── ScriptPreview/        # Slang + panel preview
 │       │   ├── ComicDisplay/         # Fullscreen immersive comic + auto-fading labels
 │       │   ├── GalleryView/          # Fullscreen museum-style crossfade carousel
@@ -222,7 +231,7 @@ routers/  -->  services/  -->  (llm_client | image_gen/ | prompts/ | storage/)  
 
 - **Field naming**: `snake_case` everywhere (`panel_count`, `comic_url`, `page_size`)
 - **panel_count**: 3-6 (for 2x2/2x3 grid layouts)
-- **Vite proxy**: `/api` and `/data` -> `http://localhost:8889`
+- **Vite proxy**: `/api`, `/data`, and `/assets` -> `http://localhost:8889`
 - **Comic storage**: `data/comics/YYYY-MM-DD/{uuid}.png`
 - **Image size**: 2688x1536 (16:9 landscape)
 
@@ -331,6 +340,13 @@ cd frontend && npx playwright test
 
 # Full-stack E2E
 uv run python tests/e2e/e2e_test.py
+
+# 主题概念图素材生成（需从 backend/ 目录运行，确保 .env 加载）
+cd backend && uv run python scripts/generate_theme_assets.py --all           # 为所有主题生成
+cd backend && uv run python scripts/generate_theme_assets.py --theme cyberpunk  # 单个主题
+cd backend && uv run python scripts/generate_theme_assets.py --status       # 查看状态
+cd backend && uv run python scripts/generate_theme_assets.py --approve <id> # 审核通过
+cd backend && uv run python scripts/generate_theme_assets.py --theme <id> --prompt "..." --force  # 自定义 prompt 重跑
 ```
 
 ---
