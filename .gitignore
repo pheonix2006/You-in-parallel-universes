@@ -26,6 +26,9 @@ Thumbs.db
 backend/data/*
 !backend/data/.gitkeep
 
+# 主题概念素材（大图片，由脚本生成）
+backend/assets/themes/*/concept.png
+
 # Build & Logs
 logs/
 *.log

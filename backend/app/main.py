@@ -44,6 +44,10 @@ def create_app() -> FastAPI:
     data_dir = Path("data")
     if data_dir.exists():
         app.mount("/data", StaticFiles(directory="data"), name="data")
+    # 主题概念艺术素材静态挂载
+    assets_dir = Path("assets/themes")
+    if assets_dir.exists():
+        app.mount("/assets/themes", StaticFiles(directory="assets/themes"), name="theme_assets")
     app.include_router(generate.router)
     app.include_router(comic.router)
     app.include_router(history.router)
