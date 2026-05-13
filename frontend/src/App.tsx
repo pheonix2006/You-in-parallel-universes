@@ -86,6 +86,15 @@ function App() {
     return () => { if (idleTimerRef.current) clearTimeout(idleTimerRef.current); };
   }, [appState, startIdleTimer]);
 
+  // ── drawnTheme lifecycle: only valid within one round ──
+  // Any transition TO CAMERA_READY resets drawnTheme so the next round
+  // starts clean — whether via goHome, GALLERY wave, or error recovery.
+  useEffect(() => {
+    if (appState === AppState.CAMERA_READY) {
+      setDrawnTheme(null);
+    }
+  }, [appState]);
+
   // THEME_DRAW idle: 15s → CAMERA_READY
   const drawIdleRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
