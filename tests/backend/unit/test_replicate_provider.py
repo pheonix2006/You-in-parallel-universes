@@ -233,15 +233,16 @@ class TestGenerateFromText:
 
     @pytest.mark.asyncio
     async def test_download_error_raises(self) -> None:
-        p = _make_provider()
+        p = _make_provider(timeout=30.0)
         fo = _fake_file_output()
         fo.read.side_effect = IOError("connection reset")
 
         pred, transition = _mock_succeeded_prediction([fo])
         p._client = _mock_client(create_return=pred, get_side_effect=transition)
 
-        with pytest.raises(ImageGenApiError, match="下载失败"):
-            await p.generate_from_text("test", ImageSize(1024, 1024))
+        with patch("asyncio.sleep", new_callable=AsyncMock):
+            with pytest.raises(ImageGenApiError, match="下载.*失败"):
+                await p.generate_from_text("test", ImageSize(1024, 1024))
 
     @pytest.mark.asyncio
     async def test_prediction_failed_status(self) -> None:

@@ -191,16 +191,71 @@ class ReplicateProvider:
         logger.info("Replicate 图片生成完成 (%d bytes, %s)", len(image_bytes), mime_type)
         return f"data:{mime_type};base64,{b64}"
 
-    @staticmethod
-    async def _download_output(file_output) -> tuple[bytes, str]:
-        """下载输出，兼容 URL 字符串和 FileOutput 对象。"""
+    # 下载重试配置
+    _DOWNLOAD_MAX_RETRIES = 4
+    _DOWNLOAD_BACKOFF_BASE = 2.0  # 首次退避 2s, 后续 4s, 8s, 16s
+
+    async def _download_output(self, file_output) -> tuple[bytes, str]:
+        """下载输出，兼容 URL 字符串和 FileOutput 对象。带重试 + 指数退避。"""
         if isinstance(file_output, str):
-            async with httpx.AsyncClient(timeout=30.0) as http:
-                resp = await http.get(file_output)
-                resp.raise_for_status()
-                mime = resp.headers.get("content-type", "image/png")
-                return resp.content, mime.split(";")[0].strip()
+            return await self._download_url_with_retry(file_output)
 
         # FileOutput 对象 (有 .read() 方法)
-        image_bytes = await asyncio.to_thread(file_output.read)
-        return image_bytes, "image/png"
+        return await self._download_fileoutput_with_retry(file_output)
+
+    async def _download_url_with_retry(self, url: str) -> tuple[bytes, str]:
+        """URL 下载：带重试 + 指数退避，适配 VPN 不稳定网络。"""
+        last_exc: Exception | None = None
+        for attempt in range(1, self._DOWNLOAD_MAX_RETRIES + 1):
+            try:
+                async with httpx.AsyncClient(
+                    timeout=httpx.Timeout(30.0, connect=15.0),
+                    follow_redirects=True,
+                ) as http:
+                    resp = await http.get(url)
+                    resp.raise_for_status()
+                    mime = resp.headers.get("content-type", "image/png")
+                    return resp.content, mime.split(";")[0].strip()
+            except (httpx.ConnectError, httpx.ReadError, httpx.WriteError,
+                    httpx.PoolTimeout, httpx.ConnectTimeout, httpx.ReadTimeout) as exc:
+                last_exc = exc
+            except httpx.HTTPStatusError as exc:
+                # 5xx 可重试，4xx 不重试
+                if exc.response.status_code < 500:
+                    raise
+                last_exc = exc
+            except OSError as exc:
+                last_exc = exc
+
+            if attempt < self._DOWNLOAD_MAX_RETRIES:
+                wait = self._DOWNLOAD_BACKOFF_BASE * (2 ** (attempt - 1))
+                logger.warning(
+                    "Replicate 图片下载失败 (attempt %d/%d), %.1fs 后重试: %s",
+                    attempt, self._DOWNLOAD_MAX_RETRIES, wait, last_exc,
+                )
+                await asyncio.sleep(wait)
+
+        raise ImageGenApiError(
+            f"Replicate 图片下载在 {self._DOWNLOAD_MAX_RETRIES} 次重试后失败"
+        ) from last_exc
+
+    async def _download_fileoutput_with_retry(self, file_output) -> tuple[bytes, str]:
+        """FileOutput 对象下载：带重试 + 指数退避。"""
+        last_exc: Exception | None = None
+        for attempt in range(1, self._DOWNLOAD_MAX_RETRIES + 1):
+            try:
+                image_bytes = await asyncio.to_thread(file_output.read)
+                return image_bytes, "image/png"
+            except (OSError, ConnectionError) as exc:
+                last_exc = exc
+                if attempt < self._DOWNLOAD_MAX_RETRIES:
+                    wait = self._DOWNLOAD_BACKOFF_BASE * (2 ** (attempt - 1))
+                    logger.warning(
+                        "Replicate FileOutput 读取失败 (attempt %d/%d), %.1fs 后重试: %s",
+                        attempt, self._DOWNLOAD_MAX_RETRIES, wait, exc,
+                    )
+                    await asyncio.sleep(wait)
+
+        raise ImageGenApiError(
+            f"Replicate FileOutput 读取在 {self._DOWNLOAD_MAX_RETRIES} 次重试后失败"
+        ) from last_exc
