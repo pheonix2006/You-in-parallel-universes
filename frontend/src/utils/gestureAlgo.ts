@@ -96,7 +96,10 @@ export function detectGesture(
   return { gesture: 'none', confidence: 0 };
 }
 
-/** Ring buffer for storing wrist x-coordinates across frames for wave detection. */
+/**
+ * [UNUSED] Wave detection — currently not bound to any state (Gallery switched to peace gesture).
+ * Kept for potential future reuse. See gestureMap.ts for active gesture mappings.
+ */
 export interface WaveBuffer {
   /** Push a new x-coordinate value. */
   push(x: number): void;
@@ -109,7 +112,7 @@ export interface WaveBuffer {
 }
 
 /**
- * Create a ring buffer with fixed capacity for wave detection.
+ * [UNUSED] Create a ring buffer for wave detection.
  * @param capacity Maximum number of frames to store (recommend 15-20).
  */
 export function createWaveBuffer(capacity: number): WaveBuffer {
@@ -129,7 +132,7 @@ export function createWaveBuffer(capacity: number): WaveBuffer {
 }
 
 /**
- * Detect if the wrist has been waving based on x-coordinate oscillation.
+ * [UNUSED] Detect if the wrist has been waving based on x-coordinate oscillation.
  * Uses peak-to-peak amplitude detection on the buffer.
  *
  * @param buf WaveBuffer containing recent wrist x-coordinates

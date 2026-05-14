@@ -19,6 +19,7 @@ import ErrorDisplay from './components/ErrorDisplay';
 import LoadingOrb from './components/LoadingOrb';
 import ThinkingDisplay from './components/ThinkingDisplay/ThinkingDisplay';
 import ThemeDrawView from './components/ThemeDrawView/ThemeDrawView';
+import ThemeConceptBackground from './components/ThemeConceptBackground/ThemeConceptBackground';
 import ThemeSlideshow from './components/ThemeSlideshow/ThemeSlideshow';
 
 function App() {
@@ -37,8 +38,10 @@ function App() {
   const [themes, setThemes] = useState<ThemeMeta[]>([]);
   const [drawnTheme, setDrawnTheme] = useState<ThemeMeta | null>(null);
   const [drawKey, setDrawKey] = useState(0);
+  // 从 SSE theme 事件获取的主题 ID（OK 手势场景下 drawnTheme 为 null）
+  const [sseThemeId, setSseThemeId] = useState('');
   // 当前活跃的主题 ID（用于生成阶段的背景展示）
-  const activeThemeId = scriptData?.theme_id || drawnTheme?.id || '';
+  const activeThemeId = sseThemeId || scriptData?.theme_id || drawnTheme?.id || '';
 
   const appStateRef = useRef<AppState>(appState);
   const setAppStateSync = useCallback((newState: AppState) => {
@@ -65,6 +68,7 @@ function App() {
     setReferenceImage(null);
     setError(null);
     setThemeName('');
+    setSseThemeId('');
     setDrawnTheme(null);
     setAppStateSync(AppState.CAMERA_READY);
   }, [setAppStateSync]);
@@ -136,7 +140,10 @@ function App() {
           setAppStateSync(AppState.COMIC_READY);
         },
         (msg) => { throw new Error(msg); },
-        (theme) => setThemeName(theme.theme_name_zh),
+        (theme) => {
+          setThemeName(theme.theme_name_zh);
+          if (theme.theme_id) setSseThemeId(theme.theme_id);
+        },
         capturedImage,
         drawnTheme?.id,
       );
@@ -148,6 +155,8 @@ function App() {
   }, [setAppStateSync, drawnTheme]);
 
   // ── Gesture detection (frame-level) ──
+  // [UNUSED] Wave handler — Gallery now uses peace gesture via gestureMap.
+  // Kept because useGestureDetector still accepts onWaveDetected callback.
   const handleWaveDetected = useCallback(() => {
     if (appStateRef.current === AppState.GALLERY) {
       setAppStateSync(AppState.CAMERA_READY);
@@ -258,6 +267,15 @@ function App() {
       {/* Global glow background — only during loading states */}
       {GLOW_STATES.has(appState) && <GlowBackground />}
 
+      {/* Theme visuals — at root level so `fixed` positioning works correctly */}
+      {/* PageTransition uses CSS transform which breaks fixed positioning in descendants */}
+      {appState === AppState.GENERATING && generatingPhase === 'thinking' && activeThemeId && (
+        <ThemeConceptBackground themeId={activeThemeId} />
+      )}
+      {appState === AppState.GENERATING && generatingPhase === 'comic' && activeThemeId && (
+        <ThemeSlideshow themeId={activeThemeId} themeName={themeName} />
+      )}
+
       {/* Main Content */}
       <main className="relative z-10 flex-1 flex flex-col items-center justify-center overflow-hidden">
         {/* Camera always mounted — CSS-hidden when not needed to keep stream + MediaPipe alive */}
@@ -304,29 +322,25 @@ function App() {
           />
         )}
 
-        {/* GENERATING */}
-        {appState === AppState.GENERATING && (
+        {/* GENERATING — overlay content only; theme visuals at root level */}
+        {appState === AppState.GENERATING && generatingPhase === 'thinking' && (
           <PageTransition>
-            {generatingPhase === 'comic' && activeThemeId ? (
-              <ThemeSlideshow themeId={activeThemeId} themeName={themeName} />
-            ) : (
-              <div className="relative z-10 flex flex-col items-center justify-center py-16 gap-4">
-                  {error ? (
-                    <ErrorDisplay message={error} onRetry={goHome} retryText="Try Again" />
-                  ) : (
-                    <>
-                      <LoadingOrb
-                        label="THINKING"
-                        subtext="AI 正在构思剧本 / AI is crafting your story..."
-                      />
-                      <ThinkingDisplay
-                        text={thinkingText}
-                        isActive={generatingPhase === 'thinking'}
-                      />
-                    </>
-                  )}
-                </div>
-            )}
+            <div className="relative z-10 flex flex-col items-center justify-center py-16 gap-4">
+              {error ? (
+                <ErrorDisplay message={error} onRetry={goHome} retryText="Try Again" />
+              ) : (
+                <>
+                  <LoadingOrb
+                    label="THINKING"
+                    subtext="AI 正在构思剧本 / AI is crafting your story..."
+                  />
+                  <ThinkingDisplay
+                    text={thinkingText}
+                    isActive={generatingPhase === 'thinking'}
+                  />
+                </>
+              )}
+            </div>
           </PageTransition>
         )}
 

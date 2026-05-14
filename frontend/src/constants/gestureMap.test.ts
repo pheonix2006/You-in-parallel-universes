@@ -27,10 +27,10 @@ describe('GESTURE_MAP', () => {
     expect(actions[0]).toMatchObject({ gesture: 'ok', holdMs: 2000, action: 'startNew' });
   });
 
-  it('GALLERY has wave with holdMs=0 (immediate)', () => {
+  it('GALLERY has peace with holdMs=0 (immediate)', () => {
     const actions = GESTURE_MAP[AppState.GALLERY];
     expect(actions).toHaveLength(1);
-    expect(actions[0]).toMatchObject({ gesture: 'wave', holdMs: 0, action: 'wakeUp' });
+    expect(actions[0]).toMatchObject({ gesture: 'peace', holdMs: 0, action: 'wakeUp' });
   });
 
   it('HISTORY is locked (empty)', () => {

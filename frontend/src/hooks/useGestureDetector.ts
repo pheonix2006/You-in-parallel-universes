@@ -5,6 +5,8 @@ import { detectGesture, createWaveBuffer, detectWave } from '../utils/gestureAlg
 
 const DEFAULT_DEBOUNCE_MS = 500;
 const MIN_CONFIDENCE = 0.25;
+// [UNUSED] Wave detection constants — Gallery now uses peace gesture.
+// Kept for potential future reuse. See gestureMap.ts for active mappings.
 const WAVE_BUFFER_SIZE = 10;
 const WAVE_THRESHOLD = 0.12;
 const WAVE_COOLDOWN_FRAMES = 30;
@@ -32,11 +34,13 @@ export function useGestureDetector(
   const pendingStartRef = useRef<number | null>(null);
   const confirmedGestureRef = useRef<GestureType>('none');
   const noneStartRef = useRef<number | null>(null);
+  // [UNUSED] Wave buffer — kept for potential future reuse
   const waveBufferRef = useRef(createWaveBuffer(WAVE_BUFFER_SIZE));
   const waveCooldownRef = useRef(0);
 
   const processLandmarks = useCallback(
     (landmarks: NormalizedLandmark[]) => {
+      // [UNUSED] Wave buffer push — kept for potential future reuse
       if (landmarks.length > 0) {
         waveBufferRef.current.push(landmarks[0].x);
       }
@@ -45,6 +49,7 @@ export function useGestureDetector(
       let gesture = result.gesture;
       const confidence = result.confidence;
 
+      // [UNUSED] Wave detection block — kept for potential future reuse
       if (waveCooldownRef.current > 0) waveCooldownRef.current -= 1;
 
       if (waveCooldownRef.current <= 0 && detectWave(waveBufferRef.current, WAVE_THRESHOLD)) {

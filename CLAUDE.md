@@ -4,7 +4,7 @@
 
 ## Project Overview
 
-**SlangToon** is an AI-powered **free story comic generator** + **art gallery** for exhibition: user makes OK gesture via camera -> LLM observes photo (expression/posture) + random theme pack world -> generates fun 3-6 panel comic story -> user previews -> confirmed -> Image Gen produces comic strip -> display/download. **Idle 20s auto-enters art gallery mode**, Wave gesture to wake.
+**SlangToon** is an AI-powered **free story comic generator** + **art gallery** for exhibition: user makes OK gesture via camera -> LLM observes photo (expression/posture) + random theme pack world -> generates fun 3-6 panel comic story -> user previews -> confirmed -> Image Gen produces comic strip -> display/download. **Idle 20s auto-enters art gallery mode**, Peace gesture to wake.
 
 ### Tech Stack
 
@@ -23,7 +23,7 @@
 
 ```
 Camera -> OK gesture -> /api/generate (SSE) -> theme -> thinking -> script -> comic -> done
-     -> Display comic -> [20s idle] -> Art Gallery (history carousel) -> [Wave] -> Back to camera
+     -> Display comic -> [20s idle] -> Art Gallery (history carousel) -> [Peace] -> Back to camera
 ```
 
 ### Frontend State Machine (7 states)
@@ -31,7 +31,7 @@ Camera -> OK gesture -> /api/generate (SSE) -> theme -> thinking -> script -> co
 ```
                     +-- 20s idle --> GALLERY
                     |                   ^    |
-                    |         [Wave]    |    | 8s auto-rotate
+                    |         [Peace]    |    | 8s auto-rotate
                     |                   v    |
   CAMERA_READY ---[OK]---> SCRIPT_LOADING ---> SCRIPT_PREVIEW
        ^  |              |fail                 |               | [Generate]
@@ -66,7 +66,7 @@ Camera -> OK gesture -> /api/generate (SSE) -> theme -> thinking -> script -> co
 | Peace | THEME_DRAW | Re-draw |
 | OK | THEME_DRAW | COUNTDOWN (with drawn theme) |
 | Open Palm | THEME_DRAW | CAMERA_READY (cancel) |
-| Wave | GALLERY | CAMERA_READY |
+| Peace | GALLERY | CAMERA_READY (wake) |
 | Open Palm | any (non-generating) | CAMERA_READY |
 
 **Idle Rule**: `CAMERA_READY` / `COMIC_READY` idle 20s -> `GALLERY`; `THEME_DRAW` idle 15s -> `CAMERA_READY`

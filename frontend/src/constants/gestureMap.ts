@@ -17,7 +17,7 @@ export const GESTURE_MAP: Record<AppState, GestureAction[]> = {
     { gesture: 'ok', holdMs: 2000, action: 'startNew', label: 'New Slang' },
   ],
   [AppState.GALLERY]: [
-    { gesture: 'wave', holdMs: 0, action: 'wakeUp', label: '' },
+    { gesture: 'peace', holdMs: 0, action: 'wakeUp', label: '' },
   ],
   [AppState.HISTORY]: [],
 };

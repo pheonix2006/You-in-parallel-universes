@@ -20,7 +20,7 @@ function EmptyState() {
         className="text-sm font-display tracking-wider"
         style={{ color: 'rgba(255,255,255,0.25)' }}
       >
-        Wave to create your first comic
+        ✌️ to create your first comic
       </p>
     </div>
   );
@@ -92,7 +92,7 @@ export default function GalleryView({ items, intervalMs = 15000 }: GalleryViewPr
             className="absolute top-4 right-6 z-10 text-[9px] tracking-[0.2em] font-display"
             style={{ color: 'rgba(255,255,255,0.12)' }}
           >
-            Wave to interact
+            ✌️ to interact
           </p>
         )}
       />
