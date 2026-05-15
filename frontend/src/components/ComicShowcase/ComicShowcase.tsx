@@ -42,7 +42,7 @@ export default function ComicShowcase({
             className="text-[10px] tracking-[0.25em] font-display"
             style={{ color: 'rgba(255,183,77,0.3)' }}
           >
-            SLANGTOON
+            PARALLEL UNIVERSES
           </p>
           <h2
             data-testid="comic-showcase-slang"

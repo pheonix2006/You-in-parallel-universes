@@ -8,7 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from app.config import Settings, get_settings
 from app.logging_config import setup_logging
 from app.middleware import RequestIdMiddleware
-from app.routers import script, script_stream, comic, history, traces
+from app.routers import generate, comic, history, traces, themes
 
 
 @asynccontextmanager
@@ -44,15 +44,19 @@ def create_app() -> FastAPI:
     data_dir = Path("data")
     if data_dir.exists():
         app.mount("/data", StaticFiles(directory="data"), name="data")
-    app.include_router(script.router)
-    app.include_router(script_stream.router)
+    # 主题概念艺术素材静态挂载
+    assets_dir = Path("assets/themes")
+    if assets_dir.exists():
+        app.mount("/assets/themes", StaticFiles(directory="assets/themes"), name="theme_assets")
+    app.include_router(generate.router)
     app.include_router(comic.router)
     app.include_router(history.router)
     app.include_router(traces.router)
+    app.include_router(themes.router)
 
     @app.get("/health")
     async def health_check():
-        return {"status": "ok", "app": "SlangToon"}
+        return {"status": "ok", "app": "You in Parallel Universes"}
 
     @app.get("/api/config")
     async def get_config(settings: Settings = Depends(get_settings)):

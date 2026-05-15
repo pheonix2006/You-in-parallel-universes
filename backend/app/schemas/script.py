@@ -8,10 +8,10 @@ class Panel(BaseModel):
 
 
 class ScriptData(BaseModel):
-    """Slang + comic script data returned by LLM."""
-    slang: str = Field(..., description="The slang or idiom")
-    origin: str = Field(..., description="Cultural origin (Eastern/Western)")
-    explanation: str = Field(..., description="Brief explanation of the slang")
+    """Comic story script data returned by LLM."""
+    slang: str = Field(..., description="Story title")
+    origin: str = Field(..., description="Theme world name")
+    explanation: str = Field(..., description="One-line story synopsis")
     panel_count: int = Field(..., ge=3, le=6, description="Number of panels (3-6)")
     panels: list[Panel] = Field(..., min_length=3, max_length=6, description="Panel descriptions")
 
@@ -30,6 +30,7 @@ class ScriptRequest(BaseModel):
     """Script generation request."""
     model_config = {"extra": "forbid"}
     captured_image: str = ""
+    theme_id: str = ""
 
 
 class ScriptResponse(BaseModel):

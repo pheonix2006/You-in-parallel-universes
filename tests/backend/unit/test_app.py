@@ -84,7 +84,7 @@ class TestHealthEndpoint:
         resp = client.get("/health")
         assert resp.status_code == 200
         data = resp.json()
-        assert data == {"status": "ok", "app": "SlangToon"}
+        assert data == {"status": "ok", "app": "You in Parallel Universes"}
 
 
 # ---------------------------------------------------------------------------
@@ -97,7 +97,7 @@ class TestRoutersRegistered:
 
     def test_routers_registered(self, module_app) -> None:
         routes = [route.path for route in module_app.routes]
-        assert "/api/generate-script" in routes
+        assert "/api/generate" in routes
         assert "/api/generate-comic" in routes
         assert "/api/history" in routes
         assert "/health" in routes

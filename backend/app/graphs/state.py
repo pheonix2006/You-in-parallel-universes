@@ -13,9 +13,16 @@ class WorkflowState(TypedDict, total=False):
 
     # -- Input --
     trigger: str  # trigger type (reserved for extension)
+    captured_image: str  # 摄像头拍摄的用户照片 base64
     reference_image: str  # 观众照片 base64（可选，图生图时使用）
     theme_id: str  # theme pack id (optional)
     theme_name_zh: str  # theme pack Chinese name (optional)
+
+    # -- LLM raw output (for tracing) --
+    reasoning_content: str  # LLM thinking/reasoning text
+
+    # -- Trace metadata (each node overwrites with its own) --
+    _trace_input: dict  # 节点实际调用下游的完整输入（system_prompt, user_text, params 等）
 
     # -- Script stage (script_node output) --
     slang: str

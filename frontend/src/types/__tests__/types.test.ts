@@ -15,15 +15,15 @@ describe('AppState enum', () => {
     expect(AppState.GALLERY).toBe('GALLERY');
   });
 
-  it('has exactly 6 states', () => {
-    expect(new Set(Object.values(AppState)).size).toBe(6);
+  it('has exactly 7 states', () => {
+    expect(new Set(Object.values(AppState)).size).toBe(7);
   });
 });
 
 describe('GestureType', () => {
   it('includes wave gesture', () => {
-    const g: GestureType[] = ['ok', 'open_palm', 'wave', 'none'];
+    const g: GestureType[] = ['ok', 'open_palm', 'wave', 'peace', 'none'];
     expect(g).toContain('wave');
-    expect(g).toHaveLength(4);
+    expect(g).toHaveLength(5);
   });
 });

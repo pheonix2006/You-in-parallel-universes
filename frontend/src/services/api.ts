@@ -1,4 +1,4 @@
-import type { ScriptResponse, ScriptData, ComicResponse, HistoryResponse } from '../types';
+import type { ScriptResponse, ScriptData, ComicResponse, HistoryResponse, ThemeMeta } from '../types';
 import { API_BASE_URL, API_ENDPOINTS, TIMEOUTS } from '../constants';
 
 // ---------------------------------------------------------------------------
@@ -32,6 +32,18 @@ export async function fetchConfig(): Promise<void> {
   } catch {
     // 获取失败时保持默认值
   }
+}
+
+// ---------------------------------------------------------------------------
+// Themes
+// ---------------------------------------------------------------------------
+
+export async function fetchThemes(): Promise<{ code: number; data: ThemeMeta[] }> {
+  return request<{ code: number; data: ThemeMeta[] }>(
+    API_ENDPOINTS.THEMES,
+    { method: 'GET', headers: { 'Content-Type': 'application/json' } },
+    10_000,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -178,6 +190,87 @@ export async function getHistory(
     TIMEOUTS.HISTORY_REQUEST,
   );
 }
+
+// ---------------------------------------------------------------------------
+// Unified SSE generate (script + comic in one stream)
+// ---------------------------------------------------------------------------
+
+export async function generate(
+  onThinking: (text: string) => void,
+  onScript: (data: ScriptData) => void,
+  onComic: (data: { comic_url: string; thumbnail_url: string; history_id: string }) => void,
+  onError: (msg: string) => void,
+  onTheme?: (theme: { theme_id: string; theme_name_zh: string }) => void,
+  capturedImage?: string,
+  themeId?: string,
+): Promise<void> {
+  const url = `${API_BASE_URL}${API_ENDPOINTS.GENERATE}`;
+  const resp = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      captured_image: capturedImage ?? '',
+      theme_id: themeId ?? '',
+    }),
+    signal: AbortSignal.timeout(dynamicTimeouts.script + dynamicTimeouts.comic),
+  });
+
+  if (!resp.ok) {
+    onError(`HTTP ${resp.status}`);
+    return;
+  }
+
+  const reader = resp.body?.getReader();
+  if (!reader) {
+    onError('No response body');
+    return;
+  }
+
+  const decoder = new TextDecoder();
+  let buffer = '';
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split('\n');
+    buffer = lines.pop() ?? '';
+
+    let currentEvent = '';
+    for (const line of lines) {
+      if (line.startsWith('event: ')) {
+        currentEvent = line.slice(7);
+      } else if (line.startsWith('data: ') && currentEvent) {
+        const data = JSON.parse(line.slice(6));
+        switch (currentEvent) {
+          case 'thinking':
+            onThinking(data.text);
+            break;
+          case 'theme':
+            if (onTheme) onTheme(data);
+            break;
+          case 'script':
+            onScript(data as ScriptData);
+            break;
+          case 'comic':
+            onComic(data);
+            break;
+          case 'error':
+            onError(data.message || 'Generation failed');
+            break;
+          case 'done':
+            break;
+        }
+        currentEvent = '';
+      }
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Legacy SSE generate (script only)
+// ---------------------------------------------------------------------------
 
 export async function generateScriptStream(
   onThinking: (text: string) => void,

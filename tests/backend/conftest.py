@@ -50,7 +50,7 @@ async def client(tmp_data_dir):
 
 @pytest.fixture
 def mock_script_data():
-    """Mock slang + comic script response from LLM."""
+    """Mock story + comic script response from LLM."""
     return {
         "slang": "Break a leg",
         "origin": "Western theater tradition",

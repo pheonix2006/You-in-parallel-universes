@@ -55,11 +55,11 @@ export function useCamera(): UseCameraReturn {
       setIsReady(true);
     } catch (err) {
       if (err instanceof DOMException && err.name === 'NotAllowedError') {
-        setError('请允许摄像头访问权限');
+        setError('Please allow camera access');
       } else if (err instanceof DOMException && err.name === 'NotFoundError') {
-        setError('未检测到摄像头设备');
+        setError('No camera device detected');
       } else {
-        setError('无法启动摄像头');
+        setError('Failed to start camera');
       }
       setIsReady(false);
     }

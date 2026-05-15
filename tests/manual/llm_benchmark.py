@@ -16,13 +16,9 @@ import os
 load_dotenv(ROOT / ".env")
 
 from app.prompts.script_prompt import build_system_prompt
-from app.slang_blacklist import SlangBlacklist
 
-BLACKLIST_FILE = str(ROOT / "data" / "slang_blacklist.json")
-blacklist = SlangBlacklist(file_path=BLACKLIST_FILE)
-recent = blacklist.get_recent(50)
-SYSTEM_PROMPT = build_system_prompt(recent)
-USER_MSG = "Generate a random classical idiom and its modern comic script. JSON only."
+SYSTEM_PROMPT = build_system_prompt()
+USER_MSG = "基于用户照片创作一个有趣的短篇漫画故事。仅输出 JSON。"
 
 MODELS = [
     {
@@ -248,7 +244,6 @@ def print_result(r: dict):
 async def main():
     print("=" * 60)
     print("  LLM Benchmark — Real Script Prompt")
-    print(f"  Blacklist size: {len(recent)}")
     print(f"  System prompt length: {len(SYSTEM_PROMPT)} chars")
     print("=" * 60)
 

@@ -1,7 +1,7 @@
 [project]
-name = "slangtoon"
+name = "you-in-parallel-universes"
 version = "1.0.0"
-description = "SlangToon - AI slang-to-comic generator"
+description = "You in Parallel Universes - AI story comic generator"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.110.0",

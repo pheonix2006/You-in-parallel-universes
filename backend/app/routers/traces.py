@@ -12,6 +12,23 @@ from app.graphs.trace_store import TraceStore
 router = APIRouter(prefix="/api", tags=["traces"])
 
 
+def _sanitize_for_display(data: dict, max_len: int = 500) -> dict:
+    """Sanitize trace data for API display — truncate large fields."""
+    if not data:
+        return data
+    result = {}
+    for k, v in data.items():
+        if isinstance(v, str) and len(v) > max_len:
+            result[k] = f"<{len(v)} chars>"
+        elif isinstance(v, dict):
+            result[k] = _sanitize_for_display(v, max_len)
+        elif isinstance(v, list):
+            result[k] = [_sanitize_for_display(i, max_len) if isinstance(i, dict) else i for i in v]
+        else:
+            result[k] = v
+    return result
+
+
 @router.get("/traces")
 async def list_traces(
     date: str | None = Query(None, description="Date YYYY-MM-DD, defaults to today"),
@@ -27,7 +44,7 @@ async def list_traces(
     date_str = date or datetime.now(timezone.utc).strftime("%Y-%m-%d")
     store = TraceStore(settings.trace_dir, settings.trace_retention_days)
     traces = store.query(date=date_str, limit=limit, flow_type=flow_type, status=status)
-    trace_dicts = [t.model_dump() for t in traces]
+    trace_dicts = [_sanitize_for_display(t.model_dump()) for t in traces]
     return ApiResponse(code=0, message="success", data={"traces": trace_dicts, "date": date_str})
 
 
@@ -44,4 +61,4 @@ async def get_trace(
     trace = store.get_by_trace_id(trace_id)
     if trace is None:
         return ApiResponse(code=40001, message="trace not found", data=None)
-    return ApiResponse(code=0, message="success", data=trace.model_dump())
+    return ApiResponse(code=0, message="success", data=_sanitize_for_display(trace.model_dump()))

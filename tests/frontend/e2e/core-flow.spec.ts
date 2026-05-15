@@ -7,7 +7,7 @@ test.describe('Backend API Integration', () => {
     expect(resp.ok()).toBeTruthy();
     const body = await resp.json();
     expect(body.status).toBe('ok');
-    expect(body.app).toBe('SlangToon');
+    expect(body.app).toBe('You in Parallel Universes');
   });
 
   test('generate-script API returns valid structure', async ({ page }) => {

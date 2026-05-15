@@ -5,9 +5,10 @@ export enum AppState {
   COMIC_READY = 'COMIC_READY',
   HISTORY = 'HISTORY',
   GALLERY = 'GALLERY',
+  THEME_DRAW = 'THEME_DRAW',
 }
 
-export type GestureType = 'ok' | 'open_palm' | 'wave' | 'none';
+export type GestureType = 'ok' | 'open_palm' | 'wave' | 'peace' | 'none';
 
 export interface Panel {
   scene: string;
@@ -69,4 +70,20 @@ export interface GestureAction {
   holdMs: number;
   action: string;
   label: string;
+}
+
+export interface ThemeMeta {
+  id: string;
+  name_zh: string;
+  icon: string;
+  color: string;
+}
+
+export interface SlideData {
+  index: number;
+  role: string;
+  text: string;
+  image_hint: string;
+  image_prompt: string;
+  approved: boolean;
 }

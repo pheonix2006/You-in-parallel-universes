@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     )
 
     # 应用配置
-    app_name: str = "SlangToon"
+    app_name: str = "You in Parallel Universes"
     app_version: str = "1.0.0"
     debug: bool = False
     host: str = "0.0.0.0"
@@ -52,7 +52,7 @@ class Settings(BaseSettings):
     # 存储
     comic_storage_dir: str = "data/comics"
     history_file: str = "data/history.json"
-    slang_blacklist_file: str = "data/slang_blacklist.json"
+    slang_blacklist_file: str = "data/slang_blacklist.json"  # deprecated: blacklist removed, kept for config compat
     max_history_records: int = 1000
 
     # CORS

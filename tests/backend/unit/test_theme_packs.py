@@ -8,11 +8,11 @@ from app.prompts.theme_packs import (
 
 
 def test_theme_packs_count():
-    assert len(THEME_PACKS) == 18
+    assert len(THEME_PACKS) == 17
 
 
 def test_theme_pack_structure():
-    required_keys = {"id", "name_zh", "name_en", "world_setting", "visual_style"}
+    required_keys = {"id", "name_zh", "name_en", "world_setting", "visual_style", "icon", "color"}
     for theme in THEME_PACKS:
         assert required_keys.issubset(set(theme.keys())), f"Missing keys in {theme['id']}"
 

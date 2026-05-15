@@ -1,5 +1,5 @@
 """
-SlangToon - unified startup script.
+You in Parallel Universes - unified startup script.
 Launches backend (FastAPI) and frontend (Vite) dev servers.
 
 Usage:
@@ -200,14 +200,20 @@ def preflight_check() -> bool:
 
 def print_banner():
     banner = r"""
-  _____ _       _   _       __  __
- |_   _| |     | \ | | ___ |  \/  |
-   | | | | __ _|  \| |/ _ \| |\/| |
-   | | | |/ _` | |\  |  __/| |  | |
-   |_| |_|\__, |_| \_|\___||_|  |_|
-          |___/
+   _   _   _   _   _   _   _     _   _   _   _
+  / \ / \ / \ / \ / \ / \ / \   / \ / \ / \ / \
+ ( Y | o | u |   | i | n |   | P | a | r | a )
+  \_/ \_/ \_/ \_/ \_/ \_/ \_/   \_/ \_/ \_/ \_/
+   _   _   _   _   _   _   _     _   _
+  / \ / \ / \ / \ / \ / \ / \   / \ / \
+ ( l | l | e | l |   | U | n | i | v )
+  \_/ \_/ \_/ \_/ \_/ \_/ \_/   \_/ \_/
+   _   _   _   _   _   _
+  / \ / \ / \ / \ / \ / \
+ ( e | r | s | e | s | ! )
+  \_/ \_/ \_/ \_/ \_/ \_/
 
-   SlangToon - AI Slang-to-Comic Generator
+   You in Parallel Universes
 """
     print(banner)
 

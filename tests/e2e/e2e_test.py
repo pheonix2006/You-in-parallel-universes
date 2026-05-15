@@ -1,5 +1,5 @@
 """
-E2E 全流程测试 — 模拟用户完整操作链路 (SlangToon)
+E2E 全流程测试 — 模拟用户完整操作链路 (You in Parallel Universes)
 
 用法:
     uv run python tests/e2e/e2e_test.py
@@ -10,12 +10,14 @@ E2E 全流程测试 — 模拟用户完整操作链路 (SlangToon)
 
 测试流程:
     1. Health check
-    2. 调用 /api/generate-script → 验证返回俚语 + 漫画脚本
-    3. 调用 /api/generate-comic (用脚本数据) → 验证漫画生成
-    4. 调用 /api/history → 验证历史记录
+    2. 调用 /api/generate (SSE) → 验证主题 + 脚本 + 漫画生成
+    3. 调用 /api/history → 验证历史记录
+    4. 并发 /api/generate SSE 请求不崩溃
+    5. 漫画生成验证错误测试
 """
 from __future__ import annotations
 
+import json
 import sys
 import time
 
@@ -47,129 +49,144 @@ def log_fail(msg: str):
     print(f"  [FAIL] {msg}")
 
 
+def parse_sse_stream(resp_lines):
+    """Parse SSE lines into a list of (event_type, data_dict) tuples."""
+    events = []
+    current_event = ""
+    for line in resp_lines:
+        if line.startswith("event: "):
+            current_event = line[7:]
+        elif line.startswith("data: ") and current_event:
+            try:
+                data = json.loads(line[6:])
+            except json.JSONDecodeError:
+                data = {}
+            events.append((current_event, data))
+            current_event = ""
+    return events
+
+
 def test_health(client: httpx.Client):
     log_step("1. Health Check")
     resp = client.get("/health")
     assert resp.status_code == 200, f"status={resp.status_code}"
     body = resp.json()
     assert body["status"] == "ok"
-    assert body["app"] == "SlangToon"
+    assert body["app"] == "You in Parallel Universes"
     log_pass(f"Backend is healthy: {body}")
 
 
-def test_generate_script(client: httpx.Client) -> dict:
-    log_step("2. Generate Script (GLM-4.6V LLM)")
+def test_generate_pipeline(client: httpx.Client) -> dict:
+    """Unified pipeline: SSE stream from /api/generate."""
+    log_step("2. Generate Pipeline (Script + Comic via SSE)")
     t0 = time.time()
 
-    resp = client.post(
-        "/api/generate-script",
-        json={},
-        timeout=TIMEOUT_SCRIPT,
-    )
-
-    elapsed = time.time() - t0
-    print(f"  Response time: {elapsed:.1f}s")
-    print(f"  Status: {resp.status_code}")
-
-    body = resp.json()
-    print(f"  Code: {body.get('code')}")
-    print(f"  Message: {body.get('message')}")
-
-    if body.get("code") != 0:
-        log_fail(f"API returned error: {body.get('message')}")
-        print(f"  Full response: {str(body)[:500]}")
-        return body
-
-    data = body.get("data", {})
-    slang = data.get("slang", "")
-    origin = data.get("origin", "")
-    explanation = data.get("explanation", "")
-    panel_count = data.get("panel_count", 0)
-    panels = data.get("panels", [])
-
-    print(f"  Slang: {slang}")
-    print(f"  Origin: {origin}")
-    print(f"  Explanation: {explanation[:80]}")
-    print(f"  Panel count: {panel_count}")
-
-    # Validate required fields
-    for field in ("slang", "origin", "explanation", "panel_count", "panels"):
-        if not data.get(field):
-            log_fail(f"Missing field: {field}")
-
-    if not isinstance(panel_count, int) or not (3 <= panel_count <= 6):
-        log_fail(f"panel_count out of range [3,6]: {panel_count}")
-    else:
-        log_pass(f"panel_count valid: {panel_count}")
-
-    if len(panels) != panel_count:
-        log_fail(f"panels count ({len(panels)}) != panel_count ({panel_count})")
-    else:
-        log_pass(f"panels count matches panel_count: {len(panels)}")
-
-    for i, panel in enumerate(panels):
-        scene = panel.get("scene", "")
-        dialogue = panel.get("dialogue", "")
-        print(f"  Panel {i + 1}: scene={scene[:50]}... dialogue={dialogue[:40]}...")
-        if not scene:
-            log_fail(f"Panel {i + 1} missing scene")
-        else:
-            log_pass(f"Panel {i + 1}: scene OK ({len(scene)} chars)")
-
-    log_pass(f"Script generated in {elapsed:.1f}s: '{slang}' with {panel_count} panels")
-    return body
-
-
-def test_generate_comic(client: httpx.Client, script_data: dict) -> dict:
-    log_step("3. Generate Comic (Qwen Image 2.0)")
-    t0 = time.time()
-
-    resp = client.post(
-        "/api/generate-comic",
-        json=script_data,
+    with client.stream(
+        "POST", "/api/generate",
+        json={"captured_image": ""},
         timeout=TIMEOUT_COMIC,
-    )
+    ) as resp:
+        assert resp.status_code == 200, f"status={resp.status_code}"
+
+        script_data = {}
+        comic_data = {}
+        theme_data = {}
+
+        for line in resp.iter_lines():
+            if line.startswith("event: "):
+                current_event = line[7:]
+            elif line.startswith("data: ") and current_event:
+                try:
+                    data = json.loads(line[6:])
+                except json.JSONDecodeError:
+                    data = {}
+
+                if current_event == "theme":
+                    theme_data = data
+                    print(f"  Theme: {data.get('theme_name_zh', '?')}")
+                elif current_event == "thinking":
+                    # thinking chunks are verbose, just note it
+                    pass
+                elif current_event == "script":
+                    script_data = data
+                    slang = data.get("slang", "?")
+                    panel_count = data.get("panel_count", 0)
+                    print(f"  Script received: slang='{slang}', panels={panel_count}")
+                elif current_event == "comic":
+                    comic_data = data
+                    print(f"  Comic URL: {data.get('comic_url', '?')}")
+                elif current_event == "error":
+                    log_fail(f"SSE error: {data.get('message', '?')} (code={data.get('code', '?')})")
+                    return {"code": -1}
+                elif current_event == "done":
+                    print("  SSE stream completed (done event)")
+                current_event = ""
 
     elapsed = time.time() - t0
-    print(f"  Response time: {elapsed:.1f}s")
-    print(f"  Status: {resp.status_code}")
+    print(f"  Total pipeline time: {elapsed:.1f}s")
 
-    body = resp.json()
-    print(f"  Code: {body.get('code')}")
-    print(f"  Message: {body.get('message')}")
-
-    if body.get("code") != 0:
-        log_fail(f"Generate comic failed: {body.get('message')}")
-        print(f"  Full response: {str(body)[:500]}")
-        return body
-
-    data = body.get("data", {})
-    comic_url = data.get("comic_url", "")
-    thumbnail_url = data.get("thumbnail_url", "")
-    history_id = data.get("history_id", "")
-
-    print(f"  Comic URL: {comic_url}")
-    print(f"  Thumbnail URL: {thumbnail_url}")
-    print(f"  History ID: {history_id}")
-
-    # Validate required fields
-    for field in ("comic_url", "thumbnail_url", "history_id"):
-        if not data.get(field):
-            log_fail(f"Missing field: {field}")
-
-    # Verify comic image is accessible
-    comic_resp = client.get(comic_url)
-    if comic_resp.status_code == 200 and len(comic_resp.content) > 1000:
-        log_pass(f"Comic image accessible ({len(comic_resp.content)} bytes)")
+    # --- Validate theme ---
+    if theme_data:
+        for field in ("theme_id", "theme_name_zh"):
+            if theme_data.get(field):
+                log_pass(f"Theme field '{field}' present: {theme_data[field]}")
+            else:
+                log_fail(f"Missing theme field: {field}")
     else:
-        log_fail(f"Comic image not accessible: status={comic_resp.status_code}")
+        log_fail("No theme event received")
 
-    log_pass(f"Comic generated in {elapsed:.1f}s")
-    return body
+    # --- Validate script data ---
+    if script_data:
+        for field in ("slang", "origin", "explanation", "panel_count", "panels"):
+            if not script_data.get(field):
+                log_fail(f"Missing script field: {field}")
+
+        panel_count = script_data.get("panel_count", 0)
+        panels = script_data.get("panels", [])
+
+        if isinstance(panel_count, int) and 3 <= panel_count <= 6:
+            log_pass(f"panel_count valid: {panel_count}")
+        else:
+            log_fail(f"panel_count out of range [3,6]: {panel_count}")
+
+        if len(panels) == panel_count:
+            log_pass(f"panels count matches panel_count: {len(panels)}")
+        else:
+            log_fail(f"panels count ({len(panels)}) != panel_count ({panel_count})")
+
+        for i, panel in enumerate(panels):
+            scene = panel.get("scene", "")
+            dialogue = panel.get("dialogue", "")
+            print(f"  Panel {i + 1}: scene={scene[:50]}... dialogue={dialogue[:40]}...")
+            if scene:
+                log_pass(f"Panel {i + 1}: scene OK ({len(scene)} chars)")
+            else:
+                log_fail(f"Panel {i + 1} missing scene")
+    else:
+        log_fail("No script event received")
+
+    # --- Validate comic data ---
+    if comic_data:
+        for field in ("comic_url", "thumbnail_url", "history_id"):
+            if not comic_data.get(field):
+                log_fail(f"Missing comic field: {field}")
+
+        comic_url = comic_data.get("comic_url", "")
+        if comic_url:
+            comic_resp = client.get(comic_url)
+            if comic_resp.status_code == 200 and len(comic_resp.content) > 1000:
+                log_pass(f"Comic image accessible ({len(comic_resp.content)} bytes)")
+            else:
+                log_fail(f"Comic image not accessible: status={comic_resp.status_code}")
+    else:
+        log_fail("No comic event received")
+
+    log_pass(f"Full pipeline completed in {elapsed:.1f}s")
+    return {"code": 0, "data": {**script_data, **comic_data}}
 
 
 def test_history(client: httpx.Client):
-    log_step("4. History Records")
+    log_step("3. History Records")
 
     resp = client.get("/api/history", params={"page": 1, "page_size": 10}, timeout=10)
     body = resp.json()
@@ -195,19 +212,22 @@ def test_history(client: httpx.Client):
         log_fail("No history records found")
 
 
-def test_concurrent_script_requests(client: httpx.Client):
-    """并发脚本生成请求不崩溃。"""
-    log_step("5. Concurrent Script Requests")
+def test_concurrent_generate_requests(client: httpx.Client):
+    """并发 SSE 生成请求不崩溃。"""
+    log_step("4. Concurrent Generate Requests (SSE)")
     import concurrent.futures
 
     def make_request():
         try:
-            resp = client.post(
-                "/api/generate-script",
-                json={},
-                timeout=TIMEOUT_SCRIPT,
-            )
-            return resp.status_code
+            with client.stream(
+                "POST", "/api/generate",
+                json={"captured_image": ""},
+                timeout=TIMEOUT_COMIC,
+            ) as resp:
+                # Consume the full SSE stream
+                for line in resp.iter_lines():
+                    pass
+                return resp.status_code
         except Exception:
             return None
 
@@ -217,14 +237,14 @@ def test_concurrent_script_requests(client: httpx.Client):
 
     valid = [r for r in results if r is not None]
     if len(valid) == 3:
-        log_pass(f"All {len(valid)} concurrent requests returned status codes")
+        log_pass(f"All {len(valid)} concurrent SSE requests completed with status codes: {valid}")
     else:
-        log_fail(f"Some concurrent requests failed: {results}")
+        log_fail(f"Some concurrent SSE requests failed: {results}")
 
 
 def test_history_pagination_edge_cases(client: httpx.Client):
     """历史记录分页边界。"""
-    log_step("6. History Pagination Edge Cases")
+    log_step("5. History Pagination Edge Cases")
 
     resp = client.get("/api/history", params={"page": 0, "page_size": 10})
     if resp.status_code == 422:
@@ -246,8 +266,8 @@ def test_history_pagination_edge_cases(client: httpx.Client):
 
 
 def test_generate_comic_validation_errors(client: httpx.Client):
-    """漫画生成请求验证错误。"""
-    log_step("7. Comic Generation Validation Errors")
+    """漫画生成请求验证错误 (/api/generate-comic 仍然可用)。"""
+    log_step("6. Comic Generation Validation Errors")
 
     # Missing required fields
     resp = client.post(
@@ -291,20 +311,20 @@ def test_generate_comic_validation_errors(client: httpx.Client):
 
 def test_health_app_name(client: httpx.Client):
     """验证 health 端点返回正确的应用名称。"""
-    log_step("8. Health App Name Validation")
+    log_step("7. Health App Name Validation")
     resp = client.get("/health")
     body = resp.json()
     app_name = body.get("app", "")
-    if app_name == "SlangToon":
+    if app_name == "You in Parallel Universes":
         log_pass(f"App name correct: {app_name}")
     else:
-        log_fail(f"App name incorrect: expected 'SlangToon', got '{app_name}'")
+        log_fail(f"App name incorrect: expected 'You in Parallel Universes', got '{app_name}'")
 
 
 def main():
     print("=" * 60)
-    print("  SlangToon E2E Full Flow Test")
-    print("  Simulates: Script Generation → Comic Generation → History")
+    print("  You in Parallel Universes E2E Full Flow Test")
+    print("  Simulates: SSE Pipeline (Script + Comic) → History")
     print("=" * 60)
 
     # Check backend is reachable
@@ -315,7 +335,7 @@ def main():
         print(f"\n[FATAL] Cannot reach backend at {API_BASE}")
         print(f"  Error: {e}")
         print(f"\n  Start backend first:")
-        print(f"    cd backend && uv run python run.py")
+        print(f"    uv run python backend/run.py")
         sys.exit(1)
 
     # Run tests
@@ -325,25 +345,14 @@ def main():
             test_health(client)
             test_health_app_name(client)
 
-            result = test_generate_script(client)
+            result = test_generate_pipeline(client)
             if result.get("code") != 0:
-                print("\n[FATAL] Script generation failed, cannot continue to comic test")
+                print("\n[FATAL] SSE pipeline failed, skipping dependent tests")
                 print_results()
                 sys.exit(1)
 
-            script_data = result["data"]
-            # Extract script data fields for comic generation request
-            comic_request_data = {
-                "slang": script_data["slang"],
-                "origin": script_data["origin"],
-                "explanation": script_data["explanation"],
-                "panel_count": script_data["panel_count"],
-                "panels": script_data["panels"],
-            }
-            test_generate_comic(client, comic_request_data)
-
             test_history(client)
-            test_concurrent_script_requests(client)
+            test_concurrent_generate_requests(client)
             test_history_pagination_edge_cases(client)
             test_generate_comic_validation_errors(client)
 

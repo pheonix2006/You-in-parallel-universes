@@ -1,10 +1,10 @@
-# SlangToon - AI Slang Comic Generator
+# You in Parallel Universes
 
 > SOLID / KISS / DRY / YAGNI
 
 ## Project Overview
 
-**SlangToon** is an AI-powered slang comic generator + **art gallery** for exhibition: user makes OK gesture via camera -> GLM-4.6V generates random slang (auto-deduplicated) + 3-6 panel comic script -> user previews script -> confirmed -> Qwen Image 2.0 generates comic strip -> display/download. **Idle 20s auto-enters art gallery mode**, Wave gesture to wake.
+**You in Parallel Universes** is an AI-powered **free story comic generator** + **art gallery** for exhibition: user makes OK gesture via camera -> LLM observes photo (expression/posture) + random theme pack world -> generates fun 3-6 panel comic story -> user previews -> confirmed -> Image Gen produces comic strip -> display/download. **Idle 20s auto-enters art gallery mode**, Peace gesture to wake.
 
 ### Tech Stack
 
@@ -12,7 +12,7 @@
 |-------|------|
 | Frontend | React 19, TypeScript 5.7 (strict), Vite 6, Tailwind CSS 4 |
 | Backend | FastAPI, Python 3.12, LangGraph |
-| Gesture | MediaPipe Hands (OK / Open Palm / Wave) |
+| Gesture | MediaPipe Hands (OK / Peace / Open Palm / Wave) |
 | Text LLM | GLM-4.6V (Zhipu BigModel, OpenAI-compatible) |
 | Image Gen | Qwen Image 2.0 (DashScope) / Gemini 3.1 Flash (OpenRouter) / GPT-Image-2 (Replicate) — provider switchable |
 | Package | `uv` (Python), `npm` (Frontend) |
@@ -22,8 +22,8 @@
 ### Core Workflow
 
 ```
-Camera -> OK gesture -> GLM-4.6V generates slang + script (deduplicated) -> User preview -> Confirmed -> Qwen/Gemini/GPT-Image-2 generates image
-     -> Display comic -> [20s idle] -> Art Gallery (history carousel) -> [Wave] -> Back to camera
+Camera -> OK gesture -> /api/generate (SSE) -> theme -> thinking -> script -> comic -> done
+     -> Display comic -> [20s idle] -> Art Gallery (history carousel) -> [Peace] -> Back to camera
 ```
 
 ### Frontend State Machine (7 states)
@@ -31,19 +31,30 @@ Camera -> OK gesture -> GLM-4.6V generates slang + script (deduplicated) -> User
 ```
                     +-- 20s idle --> GALLERY
                     |                   ^    |
-                    |         [Wave]    |    | 8s auto-rotate
+                    |         [Peace]    |    | 8s auto-rotate
                     |                   v    |
   CAMERA_READY ---[OK]---> SCRIPT_LOADING ---> SCRIPT_PREVIEW
-       ^                  |fail                 |               | [Generate]
-       |                  v                     v               v
-       |            CAMERA_READY        COMIC_GENERATING    COMIC_READY
-       |                                                        |
-       +------------------------ COMIC_READY <-----------------+
-                          |
-                     [New Slang / open_palm]
-                          |
-                          v
-                   CAMERA_READY / HISTORY
+       ^  |              |fail                 |               | [Generate]
+       |  |              v                     v               v
+       |  |        CAMERA_READY        COMIC_GENERATING    COMIC_READY
+       |  |                                                       |
+       |  +------------------------ COMIC_READY <----------------+
+       |  |                          |
+       |  |                     [New Story / open_palm]
+       |  |                          |
+       |  |                          v
+       |  |                   CAMERA_READY / HISTORY
+       |  |
+       |  +--[Peace]--> THEME_DRAW (CSGO-style theme draw)
+       |                     |    ^
+       |    [Peace] re-draw -+    |
+       |                     |
+       |    [OK] --> COUNTDOWN (with drawn theme) --> SCRIPT_LOADING
+       |                     |
+       +----[Open Palm]------+
+       |                     |
+       |    15s idle --------+
+       +---------------------+
 ```
 
 **Gesture Mapping:**
@@ -51,10 +62,14 @@ Camera -> OK gesture -> GLM-4.6V generates slang + script (deduplicated) -> User
 | Gesture | Current State | Target State |
 |---------|---------------|--------------|
 | OK | CAMERA_READY | SCRIPT_LOADING |
-| Wave | GALLERY | CAMERA_READY |
+| Peace | CAMERA_READY | THEME_DRAW (draw) |
+| Peace | THEME_DRAW | Re-draw |
+| OK | THEME_DRAW | COUNTDOWN (with drawn theme) |
+| Open Palm | THEME_DRAW | CAMERA_READY (cancel) |
+| Peace | GALLERY | CAMERA_READY (wake) |
 | Open Palm | any (non-generating) | CAMERA_READY |
 
-**Idle Rule**: `CAMERA_READY` / `COMIC_READY` idle 20s -> `GALLERY`
+**Idle Rule**: `CAMERA_READY` / `COMIC_READY` idle 20s -> `GALLERY`; `THEME_DRAW` idle 15s -> `CAMERA_READY`
 
 ### Requirements
 
@@ -66,7 +81,7 @@ Camera -> OK gesture -> GLM-4.6V generates slang + script (deduplicated) -> User
 ## Project Structure
 
 ```
-SlangToon/
+YouInParallelUniverses/
 ├── backend/                      # FastAPI backend
 │   ├── run.py                    # Backend entry (uvicorn, port 8889)
 │   └── app/
@@ -75,11 +90,11 @@ SlangToon/
 │       ├── dependencies.py       # FastAPI DI
 │       ├── logging_config.py     # Logging (file + console + request_id)
 │       ├── middleware.py         # RequestIdMiddleware
-│       ├── slang_blacklist.py    # Slang dedup blacklist (JSON, max 50)
 │       ├── routers/
-│       │   ├── script.py         # POST /api/generate-script
-│       │   ├── comic.py          # POST /api/generate-comic
+│       │   ├── generate.py       # POST /api/generate (unified SSE endpoint)
+│       │   ├── comic.py          # POST /api/generate-comic (standalone)
 │       │   ├── history.py        # GET  /api/history
+│       │   ├── themes.py         # GET  /api/themes (theme metadata)
 │       │   └── traces.py         # GET  /api/traces
 │       ├── schemas/
 │       │   ├── common.py         # ApiResponse envelope + ErrorCode
@@ -99,30 +114,50 @@ SlangToon/
 │       │   └── comic_service.py        # (legacy, now handled by graph)
 │       ├── graphs/                     # LangGraph workflows
 │       │   ├── state.py                # WorkflowState (TypedDict)
-│       │   ├── script_graph.py         # START -> script_node -> END
-│       │   ├── comic_graph.py          # START -> prompt -> [condense] -> comic -> save -> END
-│       │   ├── trace_models.py         # Trace data models
+│       │   ├── pipeline_graph.py       # PipelineGraph: unified script-to-comic LangGraph
+│       │   ├── comic_graph.py          # ComicGraph: standalone comic-only LangGraph
+│       │   ├── trace_models.py         # Trace data models (NodeRecord with input field)
 │       │   ├── trace_store.py          # Trace file storage + retention
-│       │   └── trace_collector.py      # Trace invocation wrapper
+│       │   └── trace_collector.py      # stream_with_trace + invoke_with_trace
 │       ├── nodes/                      # LangGraph nodes
-│       │   ├── script_node.py          # Generate slang + script (blacklist integrated)
+│       │   ├── script_node.py          # Generate story + script (uses chat_stream + SSE writer)
 │       │   ├── prompt_node.py          # Build visual prompt from panels
 │       │   ├── condense_node.py        # Truncate prompt if > 950 tokens
 │       │   ├── comic_node.py           # Image gen (2688x1536, 16:9)
-│       │   └── save_node.py            # Save image + history record
+│       │   ├── save_node.py            # Save image + history record
+│       │   └── revise_node.py          # Sensitive content retry (rewrite panels, 1 retry max)
 │       └── prompts/
-│           ├── script_prompt.py        # Slang + script system prompt (blacklist)
+│           ├── script_prompt.py        # Story + script system prompt (photo analysis + theme world)
 │           ├── comic_prompt.py         # Visual composition prompt + token counting
-│           └── condense_prompt.py      # Prompt condensation
+│           ├── condense_prompt.py      # Prompt condensation
+│           ├── revise_prompt.py        # Sensitive content revision prompt
+│           └── theme_packs.py          # Theme pack definitions (world_setting + visual_style)
+│   ├── scripts/                        # 离线工具脚本
+│   │   └── generate_theme_assets.py   # 主题概念图预生成 CLI（需从 backend/ 目录运行）
+│   └── assets/                         # 预生成静态素材
+│       └── themes/                     # 按主题 ID 组织
+│           └── {theme_id}/
+│               ├── concept.png         # 全尺寸概念图（THEME_DRAW 用）
+│               ├── concept_thumb.png   # 缩略图
+│               ├── meta.json           # prompt + 参数 + 审核状态
+│               └── slides/             # 预生成幻灯片（COMIC_GENERATING 用）
+│                   ├── slide_1.png + slide_1.json
+│                   ├── slide_2.png + slide_2.json
+│                   ├── slide_3.png + slide_3.json
+│                   ├── slide_4.png + slide_4.json
+│                   └── slide_5.png + slide_5.json
 ├── frontend/                     # React 19 + TypeScript + Vite
 │   ├── vite.config.ts            # Vite config + API proxy -> localhost:8889
 │   ├── tsconfig.app.json         # strict: true
 │   └── src/
 │       ├── main.tsx
-│       ├── App.tsx               # Root: 7-state machine + idle timer + gallery
+│       ├── App.tsx               # Root: 8-state machine + idle timer + gallery
 │       ├── components/
 │       │   ├── CameraView/           # Camera feed + gesture overlay
-│       │   ├── ScriptPreview/        # Slang + panel preview
+│       │   ├── ThemeDrawView/        # CSGO-style theme draw animation
+│       │   ├── ThemeConceptBackground/ # 主题概念图全屏背景（GENERATING 状态展示）
+│       │   ├── ThemeSlideshow/          # COMIC_GENERATING 阶段的沉浸式图文幻灯片
+│       │   ├── ScriptPreview/        # Story title + panel preview
 │       │   ├── ComicDisplay/         # Fullscreen immersive comic + auto-fading labels
 │       │   ├── GalleryView/          # Fullscreen museum-style crossfade carousel
 │       │   ├── HistoryList/          # History list
@@ -139,9 +174,9 @@ SlangToon/
 │       │   ├── useGestureDetector.ts     # Frame-level gesture recognition
 │       │   └── useGestureConfirm.ts      # Gesture hold/confirmation logic
 │       ├── services/
-│       │   └── api.ts                # Fetch wrapper + endpoint functions
+│       │   └── api.ts                # Fetch wrapper + SSE generate() + legacy REST endpoints
 │       ├── types/
-│       │   └── index.ts              # AppState (7), GestureType (ok|open_palm|wave|none)
+│       │   └── index.ts              # AppState (8), GestureType (ok|peace|open_palm|wave|none)
 │       ├── constants/
 │       │   └── index.ts              # API_BASE_URL / ENDPOINTS / TIMEOUTS
 │       └── utils/
@@ -163,13 +198,19 @@ SlangToon/
 ### Backend Module Dependencies
 
 ```
-routers/  -->  services/  -->  (llm_client | image_gen/ | prompts/ | slang_blacklist | storage/)  -->  schemas/ + config
-              graphs/    -->  nodes/  -->  (services | prompts | slang_blacklist)
+routers/  -->  services/  -->  (llm_client | image_gen/ | prompts/ | storage/)  -->  schemas/ + config
+              graphs/    -->  nodes/  -->  (services | prompts)
 ```
 
-**Two LangGraph Pipelines:**
-1. **ScriptGraph**: `START -> script_node -> END` — generates slang + 3-6 panel script
-2. **ComicGraph**: `START -> prompt_node -> [condense_node if >950 tokens] -> comic_node -> save_node -> END` — builds visual prompt, generates 16:9 image, saves
+**LangGraph Pipelines:**
+1. **PipelineGraph** (primary): `START -> script_node -> prompt_node -> [condense_node] -> comic_node -> [save_node | revise_node -> prompt_node] -> END` — unified script-to-comic pipeline with SSE streaming, sensitive retry, and trace collection
+2. **ComicGraph** (standalone): `START -> prompt_node -> [condense_node] -> comic_node -> save_node -> END` — standalone comic generation (kept for independent use)
+
+**Key Infrastructure:**
+- `stream_with_trace()` — executes PipelineGraph with dual-stream (updates + custom events) and trace collection
+- `_sanitize_for_storage()` — replaces base64 images with placeholders in traces, preserves prompts
+- `NodeRecord.input` — captures full node input state for each node execution
+- Frontend uses single `generate()` SSE function (`theme -> thinking -> script -> comic -> done`)
 
 ---
 
@@ -185,19 +226,20 @@ routers/  -->  services/  -->  (llm_client | image_gen/ | prompts/ | slang_black
 
 | Endpoint | Method | Request | Response data |
 |----------|--------|---------|---------------|
-| `/api/generate-script` | POST | `{}` | `{ slang, origin, explanation, panel_count, panels: Panel[] }` |
-| `/api/generate-comic` | POST | `{ slang, origin, explanation, panel_count, panels }` | `{ comic_url, thumbnail_url, history_id }` |
+| `/api/generate` | POST | `{ captured_image? }` | SSE stream: `theme -> thinking -> script -> comic -> done \| error` |
+| `/api/generate-comic` | POST | `{ slang, origin, explanation, panel_count, panels }` | `{ comic_url, thumbnail_url, history_id }` (standalone use) |
 | `/api/history` | GET | `?page&page_size` | `{ items, total, page, page_size, total_pages }` |
+| `/api/themes` | GET | - | `{ items: ThemePack[] }` |
 | `/api/traces` | GET | `?days&limit` | Trace records |
+| `/api/config` | GET | - | `{ script_timeout_s, comic_timeout_s }` |
 | `/health` | GET | - | `{ status, app }` |
 
 ### Conventions
 
 - **Field naming**: `snake_case` everywhere (`panel_count`, `comic_url`, `page_size`)
 - **panel_count**: 3-6 (for 2x2/2x3 grid layouts)
-- **Vite proxy**: `/api` and `/data` -> `http://localhost:8889`
+- **Vite proxy**: `/api`, `/data`, and `/assets` -> `http://localhost:8889`
 - **Comic storage**: `data/comics/YYYY-MM-DD/{uuid}.png`
-- **Blacklist storage**: `data/slang_blacklist.json` (max 50)
 - **Image size**: 2688x1536 (16:9 landscape)
 
 ### Error Codes
@@ -305,6 +347,22 @@ cd frontend && npx playwright test
 
 # Full-stack E2E
 uv run python tests/e2e/e2e_test.py
+
+# 主题概念图素材生成（需从 backend/ 目录运行，确保 .env 加载）
+cd backend && uv run python scripts/generate_theme_assets.py --all           # 为所有主题生成
+cd backend && uv run python scripts/generate_theme_assets.py --theme cyberpunk  # 单个主题
+cd backend && uv run python scripts/generate_theme_assets.py --status       # 查看状态
+cd backend && uv run python scripts/generate_theme_assets.py --approve <id> # 审核通过
+cd backend && uv run python scripts/generate_theme_assets.py --theme <id> --prompt "..." --force  # 自定义 prompt 重跑
+
+# 主题幻灯片素材生成
+cd backend && uv run python scripts/generate_theme_assets.py --slides --all                 # 为所有主题生成 slides
+cd backend && uv run python scripts/generate_theme_assets.py --slides --theme cyberpunk     # 单个主题
+cd backend && uv run python scripts/generate_theme_assets.py --slides --theme cyberpunk --force  # 覆盖
+cd backend && uv run python scripts/generate_theme_assets.py --slides --theme cyberpunk --text-only   # 仅重写文案
+cd backend && uv run python scripts/generate_theme_assets.py --slides --theme cyberpunk --image-only  # 仅重生图片
+cd backend && uv run python scripts/generate_theme_assets.py --approve-slides cyberpunk     # 审核通过所有 slides
+cd backend && uv run python scripts/generate_theme_assets.py --approve-slide cyberpunk 1    # 审核通过单张 slide
 ```
 
 ---

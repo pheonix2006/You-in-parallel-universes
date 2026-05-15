@@ -1,28 +1,28 @@
-# SlangToon - AI Slang-to-Comic Generator
+# You in Parallel Universes
 
-AI-powered slang-to-comic generator with **art gallery mode**. Trigger via OK hand gesture, watch GLM-4.6V produce a random English slang with a multi-panel comic script, then Qwen Image 2.0 renders it into a comic strip. Idle for 20s and it becomes an art gallery — wave to wake.
+AI-powered story comic generator with **art gallery mode**. Trigger via OK hand gesture, watch GLM-4.6V produce a story with a multi-panel comic script based on random theme pack worlds, then Qwen Image 2.0 renders it into a comic strip. Idle for 20s and it becomes an art gallery — peace gesture to wake.
 
 ## Workflow
 
 ```
-Camera -> OK Gesture -> GLM-4.6V (slang + 3-6 panel script) -> User Preview
+Camera -> OK Gesture -> GLM-4.6V (story + 3-6 panel script) -> User Preview
      -> Qwen Image 2.0 (comic strip) -> [20s idle] -> Art Gallery (auto-carousel)
-                                                              ^-- [Wave] --+
+                                                              ^-- [Peace] --+
 ```
 
 1. **Trigger** — Show an OK hand gesture to the camera
-2. **Generate Script** — GLM-4.6V picks a random slang (**deduplicated**) and writes a multi-panel comic script
-3. **Preview** — Review the slang, origin, explanation, and panel descriptions
+2. **Generate Script** — GLM-4.6V picks a random theme world and writes a multi-panel comic script
+3. **Preview** — Review the story title, origin, explanation, and panel descriptions
 4. **Generate Comic** — Confirm to generate a comic strip image via Qwen Image 2.0
 5. **Gallery Mode** — After 20s of inactivity, auto-enter art gallery mode showing history works in a museum-style carousel
-6. **Wake Up** — Wave your hand to exit gallery and return to camera mode
+6. **Wake Up** — Show peace gesture to exit gallery and return to camera mode
 
 ### State Machine (7 States)
 
 ```
 CAMERA_READY ──[OK]──→ SCRIPT_LOADING ──→ SCRIPT_PREVIEW ──[Generate]──→ COMIC_GENERATING → COMIC_READY
    ↑    │                                                                              │
-   │    │  [open_palm]                                              [New Slang / open_palm]
+   │    │  [open_palm]                                              [New Story / open_palm]
    │    ←──────────────────────────────────────────────────────────────┘
    │
    │         ┌─ 20s idle ──→ GALLERY (art carousel)
@@ -35,7 +35,7 @@ CAMERA_READY ──[OK]──→ SCRIPT_LOADING ──→ SCRIPT_PREVIEW ──[
 
 | State | Trigger | Description |
 |-------|---------|-------------|
-| `CAMERA_READY` | Default / goHome / Wave from GALLERY | Camera active, waiting for gesture |
+| `CAMERA_READY` | Default / goHome / Peace from GALLERY | Camera active, waiting for gesture |
 | `SCRIPT_LOADING` | OK gesture | LLM generating script |
 | `SCRIPT_PREVIEW` | Script ready | User reviews slang + panels |
 | `COMIC_GENERATING` | User confirms | Qwen generating image |
@@ -49,17 +49,17 @@ CAMERA_READY ──[OK]──→ SCRIPT_LOADING ──→ SCRIPT_PREVIEW ──[
 |--------|------------|-------------|
 | OK sign | CAMERA_READY | SCRIPT_LOADING |
 | Open palm | Any (except COMIC_READY) | CAMERA_READY |
-| **Wave** | **GALLERY** | **CAMERA_READY** |
+| **Peace** | **GALLERY** | **CAMERA_READY** |
 
 ## Features
 
-### Slang Deduplication
-- Independent blacklist (`data/slang_blacklist.json`) tracks up to 50 recently used slangs
-- Dynamically injected into LLM system prompt: "ALREADY USED SLANGS — DO NOT PICK THESE"
+### Story Deduplication
+- Independent blacklist (`data/slang_blacklist.json`) tracks up to 50 recently used story titles
+- Dynamically injected into LLM system prompt: "ALREADY USED — DO NOT PICK THESE"
 - Only written on successful generation; failures never pollute the blacklist
 
 ### Art Gallery Mode
-- Left-right split layout: museum label (slang/origin/explanation) + comic image
+- Left-right split layout: museum label (story title/origin/explanation) + comic image
 - 8-second auto-advance with 1200ms opacity fade transition
 - Dot indicators, entrance black-fade animation
 - Empty state: brand screensaver with breathing glow effect
@@ -77,7 +77,7 @@ CAMERA_READY ──[OK]──→ SCRIPT_LOADING ──→ SCRIPT_PREVIEW ──[
 |-------|------|
 | Frontend | React 19, TypeScript 5.7 (strict), Vite 6, Tailwind CSS 4 |
 | Backend | FastAPI, Python 3.12, LangGraph |
-| Gesture | MediaPipe Hands (OK, Open Palm, **Wave**) |
+| Gesture | MediaPipe Hands (OK, Peace, Open Palm) |
 | LLM | GLM-4.6V ([BigModel](https://open.bigmodel.cn/)) |
 | Image Gen | Qwen Image 2.0 ([DashScope](https://dashscope.aliyuncs.com/)) |
 | Package | [uv](https://docs.astral.sh/uv/) (Python), npm (frontend) |
@@ -95,7 +95,7 @@ CAMERA_READY ──[OK]──→ SCRIPT_LOADING ──→ SCRIPT_PREVIEW ──[
 
 ```bash
 # 1. Clone and enter the project
-git clone <repo-url> && cd SlangToon
+git clone <repo-url> && cd you-in-parallel-universes
 
 # 2. Configure environment variables
 cp .env.example .env
@@ -140,7 +140,7 @@ All endpoints return a unified `ApiResponse` envelope:
 ## Project Structure
 
 ```
-SlangToon/
+YouInParallelUniverses/
 ├── backend/                  # FastAPI backend
 │   ├── run.py                # Uvicorn entry point
 │   └── app/
@@ -154,31 +154,31 @@ SlangToon/
 │       ├── schemas/          # Pydantic request/response models
 │       ├── storage/          # File-based comic image storage
 │       ├── prompts/          # LLM prompt templates (+ dynamic blacklist injection)
-│       └── slang_blacklist.py # Slang dedup manager (JSON persistence)
+│       └── slang_blacklist.py # Story dedup manager (JSON persistence)
 ├── frontend/                 # React 19 + TypeScript + Vite
 │   └── src/
 │       ├── components/
 │       │   ├── CameraView/       # Camera feed overlay
-│       │   ├── ScriptPreview/    # Slang + panels review
+│       │   ├── ScriptPreview/    # Story + panels review
 │       │   ├── ComicDisplay/     # Final comic result
 │       │   ├── HistoryList/      # Past creations browser
-│       │   ├── GalleryView/      # Art gallery carousel (NEW)
+│       │   ├── GalleryView/      # Art gallery carousel
 │       │   ├── ErrorDisplay.tsx  # Error message component
 │       │   └── LoadingOrb.tsx    # Loading animation
 │       ├── hooks/
 │       │   ├── useCamera.ts          # Webcam management
-│       │   ├── useGestureDetector.ts # OK / Palm / Wave detection
+│       │   ├── useGestureDetector.ts # OK / Peace / Palm detection
 │       │   └── useMediaPipeHands.ts  # MediaPipe initialization
 │       ├── services/         # API client (fetch wrapper)
 │       ├── types/
-│       │   ├── index.ts          # AppState (7 states) + GestureType (+wave)
+│       │   ├── index.ts          # AppState (7 states) + GestureType
 │       │   └── __tests__/        # Type unit tests
 │       └── utils/
 │           └── gestureAlgo.ts   # detectGesture + WaveBuffer + detectWave
 ├── tests/
 │   ├── backend/unit/          # pytest unit tests (194 tests)
 │   │   ├── test_config.py
-│   │   ├── test_slang_blacklist.py  # Blacklist module tests
+│   │   ├── test_slang_blacklist.py  # Dedup blacklist module tests
 │   │   ├── test_prompts.py          # Prompt template tests
 │   │   ├── test_script_node.py      # Node integration tests
 │   │   └── ...                       # Other service/route/schema tests

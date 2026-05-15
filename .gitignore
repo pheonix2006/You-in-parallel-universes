@@ -26,6 +26,9 @@ Thumbs.db
 backend/data/*
 !backend/data/.gitkeep
 
+# 主题素材（大图片/幻灯片，由脚本生成）
+backend/assets/
+
 # Build & Logs
 logs/
 *.log
@@ -38,6 +41,7 @@ tests/manual/output/
 tests/manual/*.png
 tests/manual/*.jpg
 tests/manual/*.webp
+tests/fixtures/full_pipeline/images/
 
 # Playwright MCP cache
 .playwright-mcp/

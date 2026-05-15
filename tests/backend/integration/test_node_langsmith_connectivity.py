@@ -16,7 +16,7 @@ import httpx
 import pytest
 
 from app.config import Settings
-from app.graphs.script_graph import build_script_graph
+from app.graphs.pipeline_graph import build_pipeline_graph
 from app.graphs.comic_graph import build_comic_graph
 from app.graphs.trace_collector import invoke_with_trace
 from app.graphs.trace_store import TraceStore
@@ -52,14 +52,30 @@ def _find_child_runs(runs: list, parent_id: str) -> list:
     return [r for r in runs if r.get("parent_run_id") == parent_id]
 
 
-# ── L3: 节点真实 API 连通 ─────────────────────────────────────────────
+def _has_api_keys() -> bool:
+    """Check if real API keys are available for live tests."""
+    try:
+        s = Settings()
+        return bool(s.openai_api_key and len(s.openai_api_key) > 10)
+    except Exception:
+        return False
+
+
+_no_api_keys = pytest.mark.skipif(
+    not _has_api_keys(),
+    reason="API keys not configured — skipping live integration test",
+)
+
+
+# ── L3: PipelineGraph 真实 API 连通 ──────────────────────────────────
 
 
 @pytest.mark.asyncio
-async def test_L3_script_node_real_llm():
-    """L3: script_node 真实调用 GLM-4.6V，返回有效脚本数据。"""
+@_no_api_keys
+async def test_L3_pipeline_node_real_llm():
+    """L3: PipelineGraph 真实调用 GLM-4.6V，返回完整脚本数据。"""
     settings = Settings()
-    graph = build_script_graph()
+    graph = build_pipeline_graph()
 
     result = await graph.ainvoke(
         {"trigger": "ok_gesture"},
@@ -70,7 +86,7 @@ async def test_L3_script_node_real_llm():
     assert "slang" in result and len(result["slang"]) > 0, f"Invalid slang: {result.get('slang')}"
     assert "origin" in result and len(result["origin"]) > 0, f"Invalid origin: {result.get('origin')}"
     assert "explanation" in result and len(result["explanation"]) > 0, "Invalid explanation"
-    assert 8 <= result["panel_count"] <= 12, f"Invalid panel_count: {result.get('panel_count')}"
+    assert 3 <= result["panel_count"] <= 6, f"Invalid panel_count: {result.get('panel_count')}"
     assert len(result["panels"]) == result["panel_count"], (
         f"panels length {len(result['panels'])} != panel_count {result['panel_count']}"
     )
@@ -79,10 +95,11 @@ async def test_L3_script_node_real_llm():
     for i, panel in enumerate(result["panels"]):
         assert "scene" in panel, f"Panel {i} missing 'scene' field"
 
-    print(f"  [L3 PASS] script_node: slang='{result['slang']}', panels={result['panel_count']}")
+    print(f"  [L3 PASS] pipeline_node: slang='{result['slang']}', panels={result['panel_count']}")
 
 
 @pytest.mark.asyncio
+@_no_api_keys
 async def test_L3_comic_graph_real_pipeline():
     """L3: ComicGraph 真实调用 Qwen Image 2.0，生成漫画图片。
 
@@ -95,12 +112,12 @@ async def test_L3_comic_graph_real_pipeline():
         "slang": "Break a leg",
         "origin": "Western theater tradition",
         "explanation": "A way to wish good luck to performers before a show",
-        "panel_count": 8,
+        "panel_count": 4,
         "panels": [
             {"scene": f"A simple manga panel scene {i+1} with a character performing daily activities",
              "dialogue": f"Dialogue {i+1}" if i % 2 == 0 else "",
              "narration": f"Narration {i+1}" if i % 3 == 0 else ""}
-            for i in range(8)
+            for i in range(4)
         ],
     }
 
@@ -123,25 +140,15 @@ async def test_L3_comic_graph_real_pipeline():
 
 
 @pytest.mark.asyncio
-async def test_L4_state_propagation_between_nodes():
-    """L4: ComicGraph 逐节点 stream，验证 State 在节点间正确传递。"""
+@_no_api_keys
+async def test_L4_state_propagation_pipeline():
+    """L4: PipelineGraph 逐节点 stream，验证 State 在节点间正确传递。"""
     settings = Settings()
-    graph = build_comic_graph()
-
-    inputs = {
-        "slang": "Break a leg",
-        "origin": "Western theater",
-        "explanation": "Good luck wish",
-        "panel_count": 8,
-        "panels": [
-            {"scene": f"Scene {i+1}", "dialogue": "", "narration": ""}
-            for i in range(8)
-        ],
-    }
+    graph = build_pipeline_graph()
 
     node_outputs = {}
     async for chunk in graph.astream(
-        inputs,
+        {"trigger": "ok_gesture"},
         config={"configurable": {"settings": settings}},
         stream_mode="updates",
     ):
@@ -150,6 +157,9 @@ async def test_L4_state_propagation_between_nodes():
             print(f"  [L4] {node_name}: {list(output.keys()) if output else 'None'}")
 
     # 验证执行顺序和串联
+    assert "script_node" in node_outputs, "script_node did not execute"
+    assert "slang" in node_outputs["script_node"], "script_node did not output slang"
+
     assert "prompt_node" in node_outputs, "prompt_node did not execute"
     assert "comic_prompt" in node_outputs["prompt_node"], "prompt_node did not output comic_prompt"
 
@@ -170,14 +180,15 @@ async def test_L4_state_propagation_between_nodes():
 
 
 @pytest.mark.asyncio
+@_no_api_keys
 async def test_L5_langsmith_per_node_trace():
-    """L5: ScriptGraph 执行后，LangSmith 收到 script_node 对应的 run。"""
+    """L5: PipelineGraph 执行后，LangSmith 收到 script_node 对应的 run。"""
     api_key = os.environ.get("LANGSMITH_API_KEY", "")
-    project = os.environ.get("LANGSMITH_PROJECT", "slangtoon")
+    project = os.environ.get("LANGSMITH_PROJECT", "you-in-parallel-universes")
     assert api_key, "LANGSMITH_API_KEY not set"
 
     settings = Settings()
-    graph = build_script_graph()
+    graph = build_pipeline_graph()
 
     # 执行 Graph
     await graph.ainvoke(
@@ -211,6 +222,7 @@ async def test_L5_langsmith_per_node_trace():
 
 
 @pytest.mark.asyncio
+@_no_api_keys
 async def test_L6_langsmith_full_trace_chain():
     """L6: 全流程在 LangSmith 展示为一条连贯 trace（父子关系完整）。
 
@@ -221,25 +233,28 @@ async def test_L6_langsmith_full_trace_chain():
     4. 子 run 形成完整链路，不是散落的独立 run
     """
     api_key = os.environ.get("LANGSMITH_API_KEY", "")
-    project = os.environ.get("LANGSMITH_PROJECT", "slangtoon")
+    project = os.environ.get("LANGSMITH_PROJECT", "you-in-parallel-universes")
     assert api_key, "LANGSMITH_API_KEY not set"
 
     settings = Settings()
-    graph = build_comic_graph()
+    graph = build_pipeline_graph()
 
     inputs = {
         "slang": "Break a leg",
         "origin": "Western theater",
         "explanation": "Good luck wish",
-        "panel_count": 8,
+        "panel_count": 4,
         "panels": [
             {"scene": f"Scene {i+1}", "dialogue": "", "narration": ""}
-            for i in range(8)
+            for i in range(4)
         ],
     }
 
-    # 执行 ComicGraph
-    await graph.ainvoke(
+    # 执行 PipelineGraph（直接用 comic_graph 的子集，因为这里测的是 comic 链路 trace）
+    # 使用 comic_graph 因为输入已经是 script 数据
+    from app.graphs.comic_graph import build_comic_graph
+    comic_graph = build_comic_graph()
+    await comic_graph.ainvoke(
         inputs,
         config={"configurable": {"settings": settings}},
     )
@@ -303,27 +318,28 @@ async def test_L6_langsmith_full_trace_chain():
 
 
 @pytest.mark.asyncio
+@_no_api_keys
 async def test_L6_local_trace_matches_langsmith():
     """L6 附加：invoke_with_trace 同时产生本地 trace 和 LangSmith trace。"""
     api_key = os.environ.get("LANGSMITH_API_KEY", "")
-    project = os.environ.get("LANGSMITH_PROJECT", "slangtoon")
+    project = os.environ.get("LANGSMITH_PROJECT", "you-in-parallel-universes")
     assert api_key, "LANGSMITH_API_KEY not set"
 
     settings = Settings()
-    graph = build_script_graph()
+    graph = build_pipeline_graph()
 
     result, trace_id = await invoke_with_trace(
         graph,
         {"trigger": "ok_gesture"},
         settings,
-        flow_type="script",
+        flow_type="pipeline",
     )
 
     # 验证本地 trace
     store = TraceStore(settings.trace_dir, settings.trace_retention_days)
     local_trace = store.get_by_trace_id(trace_id)
     assert local_trace is not None, f"Local trace {trace_id} not found"
-    assert local_trace.flow_type == "script"
+    assert local_trace.flow_type == "pipeline"
     assert local_trace.status == "success"
     assert len(local_trace.nodes) >= 1, "Local trace has no nodes"
 

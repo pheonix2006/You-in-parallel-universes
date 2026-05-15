@@ -103,12 +103,12 @@ describe('useGestureConfirm', () => {
     expect(onConfirmed).not.toHaveBeenCalled();
   });
 
-  it('holdMs=0 triggers immediately (wave in GALLERY)', () => {
+  it('holdMs=0 triggers immediately (peace in GALLERY)', () => {
     const onConfirmed = vi.fn();
     const { result } = renderHook(() =>
       useGestureConfirm({ appState: AppState.GALLERY, onConfirmed }),
     );
-    act(() => result.current.feedGesture('wave'));
+    act(() => result.current.feedGesture('peace'));
     expect(onConfirmed).toHaveBeenCalledWith('wakeUp');
   });
 
