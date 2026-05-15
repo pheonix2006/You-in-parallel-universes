@@ -10,18 +10,18 @@ global.fetch = mockFetch;
 const mockSlides = [
   {
     index: 1,
-    role: '世界概览',
-    text: '雨落霓虹城，光影永不眠',
-    image_hint: '俯瞰未来都市',
-    image_prompt: '俯瞰未来都市。霓虹...',
+    role: 'World Overview',
+    text: 'Rain falls on the neon city, light and shadow never sleep',
+    image_hint: 'Overlooking a futuristic metropolis',
+    image_prompt: 'Overlooking a futuristic metropolis. Neon...',
     approved: true,
   },
   {
     index: 2,
-    role: '标志性场景',
-    text: '深巷尽头，一扇永不熄灭的窗',
-    image_hint: '狭窄幽深的城市巷道',
-    image_prompt: '狭窄巷道...',
+    role: 'Iconic Scene',
+    text: 'At the end of a deep alley, a window that never goes dark',
+    image_hint: 'A narrow deep city alley',
+    image_prompt: 'Narrow alley...',
     approved: true,
   },
 ];
@@ -70,8 +70,8 @@ describe('ThemeSlideshow', () => {
       await vi.runAllTimersAsync();
     });
 
-    expect(screen.getByText('雨落霓虹城，光影永不眠')).toBeInTheDocument();
-    expect(screen.getByText('世界概览')).toBeInTheDocument();
+    expect(screen.getByText('Rain falls on the neon city, light and shadow never sleep')).toBeInTheDocument();
+    expect(screen.getByText('World Overview')).toBeInTheDocument();
   });
 
   it('skips unapproved slides', async () => {
@@ -92,7 +92,7 @@ describe('ThemeSlideshow', () => {
       await vi.runAllTimersAsync();
     });
 
-    // 无 approved slides → fallback
+    // No approved slides → fallback
     expect(screen.getByTestId('orb-ring')).toBeInTheDocument();
   });
 });

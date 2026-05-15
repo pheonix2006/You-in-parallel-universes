@@ -2,6 +2,21 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import type { SlideData } from '../../types';
 import LoadingOrb from '../LoadingOrb';
 
+/**
+ * ThemeSlideshow — COMIC_GENERATING 阶段的沉浸式图文幻灯片
+ *
+ * 布局逻辑：
+ * - 屏幕比例 16:9，slide 图片比例 3:2 (1536x1024)
+ * - 右侧图片高度撑满屏幕（h-full），右对齐，不裁切（object-contain）
+ * - 3:2 图片在 16:9 屏幕高度撑满后，左侧自然留出 ~15% 空间
+ * - 左侧黑底区域放 LoadingOrb + 文案 + 进度指示 + 状态提示
+ * - 零裁切，零图片内容损失
+ *
+ * 关键尺寸计算（1920x1080 屏幕）：
+ * - 图片高度 = 1080px，宽度 = 1080 × 3/2 = 1620px
+ * - 左侧空间 = 1920 - 1620 = 300px ≈ 15.6%
+ */
+
 interface ThemeSlideshowProps {
   themeId: string;
   themeName?: string;
@@ -35,7 +50,7 @@ export default function ThemeSlideshow({ themeId, themeName }: ThemeSlideshowPro
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const transitioningRef = useRef(false);
 
-  // Load all slides
+  // Load all approved slides
   useEffect(() => {
     if (!themeId) return;
 
@@ -53,6 +68,14 @@ export default function ThemeSlideshow({ themeId, themeName }: ThemeSlideshowPro
 
     return () => { cancelled = true; };
   }, [themeId]);
+
+  const currentSlide = slides[currentIndex] ?? null;
+
+  // 切换 slide 时重置图片加载状态
+  useEffect(() => {
+    setImageLoaded(false);
+    setImageError(false);
+  }, [currentSlide?.index]);
 
   // Auto-advance
   const advance = useCallback(() => {
@@ -73,7 +96,7 @@ export default function ThemeSlideshow({ themeId, themeName }: ThemeSlideshowPro
     return () => { if (timerRef.current) clearTimeout(timerRef.current); };
   }, [advance, currentIndex, slides.length]);
 
-  // Fallback to LoadingOrb when no slides available
+  // 无 slides 时降级为 LoadingOrb
   if (slides.length === 0) {
     return (
       <div className="fixed inset-0 bg-black flex items-center justify-center z-0">
@@ -81,38 +104,63 @@ export default function ThemeSlideshow({ themeId, themeName }: ThemeSlideshowPro
           label="CREATING"
           subtext={
             themeName
-              ? `正在以 ${themeName} 风格创作 / Painting in ${themeName} style...`
-              : '正在生成漫画 / Bringing your comic to life...'
+              ? `Painting in ${themeName} style...`
+              : 'Bringing your comic to life...'
           }
         />
       </div>
     );
   }
 
-  const currentSlide = slides[currentIndex];
+  if (!currentSlide) return null;
+
   const imgUrl = slideImageUrl(themeId, currentSlide.index);
 
   return (
-    <div className="fixed inset-0 bg-black flex z-0">
-      {/* Left panel: LoadingOrb + text + status */}
-      <aside
-        className="relative z-10 flex h-full flex-col justify-center gap-8 px-8 py-20"
+    <div className="fixed inset-0 bg-black z-0">
+      {/* 右侧：3:2 图片，absolute 定位，高度撑满屏幕，右对齐，不裁切 */}
+      {/* Cross-fade 底层：前一张 slide */}
+      {slides.length > 1 && (
+        <img
+          src={slideImageUrl(themeId, slides[(currentIndex - 1 + slides.length) % slides.length].index)}
+          alt=""
+          className="absolute top-0 right-0 h-full object-contain object-right transition-opacity ease-in-out"
+          style={{
+            opacity: isTransitioning ? 0.3 : 0,
+            transitionDuration: `${TRANSITION_MS}ms`,
+          }}
+        />
+      )}
+      {/* 当前 slide：高度 100% 撑满，不裁切，右对齐 */}
+      <img
+        src={imgUrl}
+        alt={currentSlide.role}
+        className={`absolute top-0 right-0 h-full object-contain object-right transition-opacity ease-in-out ${
+          imageError ? 'hidden' : ''
+        }`}
         style={{
-          width: 'calc(100vw - min(100vw, 100vh * 1.5))',
-          minWidth: '200px',
-          borderRight: '1px solid rgba(255,255,255,0.06)',
+          opacity: isTransitioning ? 0 : imageLoaded ? 1 : 0,
+          transitionDuration: `${TRANSITION_MS}ms`,
         }}
+        onLoad={() => setImageLoaded(true)}
+        onError={() => setImageError(true)}
+      />
+
+      {/* 左侧面板：精确填充图片右侧以外的空间 */}
+      <aside
+        className="relative z-10 flex h-full flex-col justify-center gap-8 border-r border-white/5 bg-black px-8 py-20"
+        style={{ width: 'calc(100vw - 100vh * 1.5)' }}
       >
         <LoadingOrb
           label="CREATING"
           subtext={
             themeName
-              ? `正在以 ${themeName} 风格创作`
-              : '正在生成漫画'
+              ? `Painting in ${themeName} style`
+              : 'Bringing your comic to life'
           }
         />
 
-        {/* Slide text */}
+        {/* 文案区域 */}
         <div
           className="flex flex-col gap-3 transition-opacity ease-in-out"
           style={{
@@ -127,14 +175,14 @@ export default function ThemeSlideshow({ themeId, themeName }: ThemeSlideshowPro
             {currentSlide.role}
           </p>
           <p
-            className="text-base leading-relaxed"
+            className="text-sm leading-relaxed"
             style={{ color: 'rgba(255,255,255,0.65)' }}
           >
             {currentSlide.text}
           </p>
         </div>
 
-        {/* Progress dots */}
+        {/* 进度点 */}
         {slides.length > 1 && (
           <div className="flex gap-2">
             {slides.map((_, idx) => (
@@ -153,36 +201,6 @@ export default function ThemeSlideshow({ themeId, themeName }: ThemeSlideshowPro
           </div>
         )}
       </aside>
-
-      {/* Right side: 3:2 image, height-aligned, right-aligned */}
-      <section className="relative flex h-full flex-1 items-center justify-end overflow-hidden bg-black">
-        {/* Previous slide (cross-fade base layer) */}
-        {slides.length > 1 && (
-          <img
-            src={slideImageUrl(themeId, slides[(currentIndex - 1 + slides.length) % slides.length].index)}
-            alt=""
-            className="absolute top-0 right-0 h-full w-auto object-contain object-right transition-opacity ease-in-out"
-            style={{
-              opacity: isTransitioning ? 0.3 : 0,
-              transitionDuration: `${TRANSITION_MS}ms`,
-            }}
-          />
-        )}
-        {/* Current image */}
-        <img
-          src={imgUrl}
-          alt={currentSlide.role}
-          className={`relative h-full w-auto object-contain object-right transition-opacity ease-in-out ${
-            imageLoaded ? 'opacity-100' : 'opacity-0'
-          } ${imageError ? 'hidden' : ''}`}
-          style={{
-            transitionDuration: `${TRANSITION_MS}ms`,
-            opacity: isTransitioning ? 0 : imageLoaded ? 1 : 0,
-          }}
-          onLoad={() => setImageLoaded(true)}
-          onError={() => setImageError(true)}
-        />
-      </section>
     </div>
   );
 }

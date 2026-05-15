@@ -6,8 +6,12 @@ interface ThemeConceptBackgroundProps {
 
 /**
  * 主题概念背景图组件
- * 在 GENERATING 状态的 comic 阶段展示主题相关的概念艺术图作为全屏背景。
- * 图片加载失败时静默降级（不显示），不影响现有体验。
+ *
+ * 布局策略：
+ * - concept 图比例可能是 16:9 或 3:2，屏幕为 16:9
+ * - 高度对齐屏幕（h-full），不裁切（object-contain），居中显示
+ * - 图片两侧允许有黑边，零内容损失
+ * - 上方叠加暗色渐变遮罩，保证 LoadingOrb + ThinkingDisplay 文字可读
  */
 export default function ThemeConceptBackground({ themeId }: ThemeConceptBackgroundProps) {
   const [loaded, setLoaded] = useState(false);
@@ -16,11 +20,11 @@ export default function ThemeConceptBackground({ themeId }: ThemeConceptBackgrou
   if (error || !themeId) return null;
 
   return (
-    <div className="fixed inset-0 z-0">
+    <div className="fixed inset-0 z-0 bg-black">
       <img
         src={`/assets/themes/${themeId}/concept.png`}
         alt=""
-        className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-700 ${
+        className={`absolute inset-0 w-full h-full object-contain transition-opacity duration-700 ${
           loaded ? 'opacity-100' : 'opacity-0'
         }`}
         onLoad={() => setLoaded(true)}
