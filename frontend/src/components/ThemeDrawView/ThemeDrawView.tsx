@@ -60,7 +60,7 @@ export default function ThemeDrawView({ themes, onDrawComplete }: ThemeDrawViewP
 
   return (
     <div className="theme-draw-container">
-      <div className="theme-draw-label">▼ 中奖线 ▼</div>
+      <div className="theme-draw-label">▼ WIN LINE ▼</div>
       <div className="theme-draw-viewport">
         <div className="theme-draw-indicator" />
         <div className="theme-draw-strip" ref={stripRef}>
@@ -92,13 +92,13 @@ export default function ThemeDrawView({ themes, onDrawComplete }: ThemeDrawViewP
             {revealedTheme.name_zh}
           </span>
           <span className="theme-draw-result-hint">
-            OK 确认 / ✌️ 重抽
+            OK Confirm / ✌️ Re-draw
           </span>
         </div>
       )}
 
       {phase === 'spinning' && (
-        <div className="theme-draw-rolling">抽卡中...</div>
+        <div className="theme-draw-rolling">Drawing...</div>
       )}
     </div>
   );

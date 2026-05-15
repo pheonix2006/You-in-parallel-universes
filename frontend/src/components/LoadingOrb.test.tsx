@@ -15,9 +15,9 @@ describe('LoadingOrb', () => {
   });
 
   it('renders label text when provided', () => {
-    render(<LoadingOrb label="CREATING" subtext="寻找一个有趣的俚语..." />);
+    render(<LoadingOrb label="CREATING" subtext="Crafting your story..." />);
     expect(screen.getByText('CREATING')).toBeInTheDocument();
-    expect(screen.getByText('寻找一个有趣的俚语...')).toBeInTheDocument();
+    expect(screen.getByText('Crafting your story...')).toBeInTheDocument();
   });
 
   it('does not render text when not provided', () => {

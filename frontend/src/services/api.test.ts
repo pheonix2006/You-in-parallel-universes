@@ -42,7 +42,7 @@ describe('generateScript', () => {
     data: {
       slang: 'YYDS',
       origin: 'The Shining',
-      explanation: '永远的神',
+      explanation: 'Forever the GOAT',
       panel_count: 4,
       panels: [
         { scene: 'scene1', dialogue: 'dialogue1' },
@@ -101,7 +101,7 @@ describe('generateComic', () => {
   const scriptData = {
     slang: 'YYDS',
     origin: 'The Shining',
-    explanation: '永远的神',
+    explanation: 'Forever the GOAT',
     panel_count: 4,
     panels: [
       { scene: 'scene1', dialogue: 'dialogue1' },

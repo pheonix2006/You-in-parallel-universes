@@ -332,7 +332,7 @@ function App() {
                 <>
                   <LoadingOrb
                     label="THINKING"
-                    subtext="AI 正在构思剧本 / AI is crafting your story..."
+                    subtext="AI is crafting your story..."
                   />
                   <ThinkingDisplay
                     text={thinkingText}

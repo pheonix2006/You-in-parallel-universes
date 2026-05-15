@@ -60,7 +60,7 @@ describe('useCamera', () => {
       await new Promise((r) => setTimeout(r, 0));
     });
 
-    expect(screen.getByTestId('error').textContent).toBe('请允许摄像头访问权限');
+    expect(screen.getByTestId('error').textContent).toBe('Please allow camera access');
     expect(screen.getByTestId('isReady').textContent).toBe('false');
   });
 
@@ -75,7 +75,7 @@ describe('useCamera', () => {
       await new Promise((r) => setTimeout(r, 0));
     });
 
-    expect(screen.getByTestId('error').textContent).toBe('未检测到摄像头设备');
+    expect(screen.getByTestId('error').textContent).toBe('No camera device detected');
   });
 
   it('restart calls getUserMedia again', async () => {
