@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     )
 
     # 应用配置
-    app_name: str = "SlangToon"
+    app_name: str = "You in Parallel Universes"
     app_version: str = "1.0.0"
     debug: bool = False
     host: str = "0.0.0.0"

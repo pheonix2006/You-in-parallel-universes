@@ -184,7 +184,7 @@ async def test_L4_state_propagation_pipeline():
 async def test_L5_langsmith_per_node_trace():
     """L5: PipelineGraph 执行后，LangSmith 收到 script_node 对应的 run。"""
     api_key = os.environ.get("LANGSMITH_API_KEY", "")
-    project = os.environ.get("LANGSMITH_PROJECT", "slangtoon")
+    project = os.environ.get("LANGSMITH_PROJECT", "you-in-parallel-universes")
     assert api_key, "LANGSMITH_API_KEY not set"
 
     settings = Settings()
@@ -233,7 +233,7 @@ async def test_L6_langsmith_full_trace_chain():
     4. 子 run 形成完整链路，不是散落的独立 run
     """
     api_key = os.environ.get("LANGSMITH_API_KEY", "")
-    project = os.environ.get("LANGSMITH_PROJECT", "slangtoon")
+    project = os.environ.get("LANGSMITH_PROJECT", "you-in-parallel-universes")
     assert api_key, "LANGSMITH_API_KEY not set"
 
     settings = Settings()
@@ -322,7 +322,7 @@ async def test_L6_langsmith_full_trace_chain():
 async def test_L6_local_trace_matches_langsmith():
     """L6 附加：invoke_with_trace 同时产生本地 trace 和 LangSmith trace。"""
     api_key = os.environ.get("LANGSMITH_API_KEY", "")
-    project = os.environ.get("LANGSMITH_PROJECT", "slangtoon")
+    project = os.environ.get("LANGSMITH_PROJECT", "you-in-parallel-universes")
     assert api_key, "LANGSMITH_API_KEY not set"
 
     settings = Settings()

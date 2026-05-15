@@ -1,5 +1,5 @@
 """
-E2E 全流程测试 — 模拟用户完整操作链路 (SlangToon)
+E2E 全流程测试 — 模拟用户完整操作链路 (You in Parallel Universes)
 
 用法:
     uv run python tests/e2e/e2e_test.py
@@ -72,7 +72,7 @@ def test_health(client: httpx.Client):
     assert resp.status_code == 200, f"status={resp.status_code}"
     body = resp.json()
     assert body["status"] == "ok"
-    assert body["app"] == "SlangToon"
+    assert body["app"] == "You in Parallel Universes"
     log_pass(f"Backend is healthy: {body}")
 
 
@@ -315,15 +315,15 @@ def test_health_app_name(client: httpx.Client):
     resp = client.get("/health")
     body = resp.json()
     app_name = body.get("app", "")
-    if app_name == "SlangToon":
+    if app_name == "You in Parallel Universes":
         log_pass(f"App name correct: {app_name}")
     else:
-        log_fail(f"App name incorrect: expected 'SlangToon', got '{app_name}'")
+        log_fail(f"App name incorrect: expected 'You in Parallel Universes', got '{app_name}'")
 
 
 def main():
     print("=" * 60)
-    print("  SlangToon E2E Full Flow Test")
+    print("  You in Parallel Universes E2E Full Flow Test")
     print("  Simulates: SSE Pipeline (Script + Comic) → History")
     print("=" * 60)
 

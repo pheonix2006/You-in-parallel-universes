@@ -14,7 +14,7 @@ function EmptyState() {
         className="text-3xl tracking-[0.3em] font-display"
         style={{ color: 'rgba(255,183,77,0.5)', animation: 'gallery-breathe 4s ease-in-out infinite' }}
       >
-        SLANGTOON
+        PARALLEL UNIVERSES
       </h1>
       <p
         className="text-sm font-display tracking-wider"

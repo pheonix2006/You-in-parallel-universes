@@ -56,7 +56,7 @@ def create_app() -> FastAPI:
 
     @app.get("/health")
     async def health_check():
-        return {"status": "ok", "app": "SlangToon"}
+        return {"status": "ok", "app": "You in Parallel Universes"}
 
     @app.get("/api/config")
     async def get_config(settings: Settings = Depends(get_settings)):

@@ -13,7 +13,7 @@ describe('GestureHint', () => {
   it('shows ok hint for COMIC_READY', () => {
     render(<GestureHint appState={AppState.COMIC_READY} />);
     expect(screen.getByText(/👌/)).toBeInTheDocument();
-    expect(screen.getByText(/New Slang/)).toBeInTheDocument();
+    expect(screen.getByText(/New Story/)).toBeInTheDocument();
   });
 
   it('renders nothing for locked states', () => {

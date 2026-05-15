@@ -14,7 +14,7 @@ export const GESTURE_MAP: Record<AppState, GestureAction[]> = {
   [AppState.COUNTDOWN]: [],
   [AppState.GENERATING]: [],
   [AppState.COMIC_READY]: [
-    { gesture: 'ok', holdMs: 2000, action: 'startNew', label: 'New Slang' },
+    { gesture: 'ok', holdMs: 2000, action: 'startNew', label: 'New Story' },
   ],
   [AppState.GALLERY]: [
     { gesture: 'peace', holdMs: 0, action: 'wakeUp', label: '' },

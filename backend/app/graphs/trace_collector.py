@@ -49,7 +49,7 @@ def _sanitize_for_storage(data: dict) -> dict:
     return result
 
 
-@traceable(run_type="chain", name="slangtoon_graph")
+@traceable(run_type="chain", name="parallel_universes_graph")
 async def invoke_with_trace(
     graph,
     inputs: dict,
@@ -133,7 +133,7 @@ async def invoke_with_trace(
     return final_state, trace_id
 
 
-@traceable(run_type="chain", name="slangtoon_pipeline_stream")
+@traceable(run_type="chain", name="parallel_universes_pipeline_stream")
 async def stream_with_trace(
     graph,
     inputs: dict,

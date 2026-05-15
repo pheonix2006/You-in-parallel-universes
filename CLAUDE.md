@@ -1,10 +1,10 @@
-# SlangToon - AI Slang Comic Generator
+# You in Parallel Universes
 
 > SOLID / KISS / DRY / YAGNI
 
 ## Project Overview
 
-**SlangToon** is an AI-powered **free story comic generator** + **art gallery** for exhibition: user makes OK gesture via camera -> LLM observes photo (expression/posture) + random theme pack world -> generates fun 3-6 panel comic story -> user previews -> confirmed -> Image Gen produces comic strip -> display/download. **Idle 20s auto-enters art gallery mode**, Peace gesture to wake.
+**You in Parallel Universes** is an AI-powered **free story comic generator** + **art gallery** for exhibition: user makes OK gesture via camera -> LLM observes photo (expression/posture) + random theme pack world -> generates fun 3-6 panel comic story -> user previews -> confirmed -> Image Gen produces comic strip -> display/download. **Idle 20s auto-enters art gallery mode**, Peace gesture to wake.
 
 ### Tech Stack
 
@@ -40,7 +40,7 @@ Camera -> OK gesture -> /api/generate (SSE) -> theme -> thinking -> script -> co
        |  |                                                       |
        |  +------------------------ COMIC_READY <----------------+
        |  |                          |
-       |  |                     [New Slang / open_palm]
+       |  |                     [New Story / open_palm]
        |  |                          |
        |  |                          v
        |  |                   CAMERA_READY / HISTORY
@@ -81,7 +81,7 @@ Camera -> OK gesture -> /api/generate (SSE) -> theme -> thinking -> script -> co
 ## Project Structure
 
 ```
-SlangToon/
+YouInParallelUniverses/
 ├── backend/                      # FastAPI backend
 │   ├── run.py                    # Backend entry (uvicorn, port 8889)
 │   └── app/
@@ -157,7 +157,7 @@ SlangToon/
 │       │   ├── ThemeDrawView/        # CSGO-style theme draw animation
 │       │   ├── ThemeConceptBackground/ # 主题概念图全屏背景（GENERATING 状态展示）
 │       │   ├── ThemeSlideshow/          # COMIC_GENERATING 阶段的沉浸式图文幻灯片
-│       │   ├── ScriptPreview/        # Slang + panel preview
+│       │   ├── ScriptPreview/        # Story title + panel preview
 │       │   ├── ComicDisplay/         # Fullscreen immersive comic + auto-fading labels
 │       │   ├── GalleryView/          # Fullscreen museum-style crossfade carousel
 │       │   ├── HistoryList/          # History list

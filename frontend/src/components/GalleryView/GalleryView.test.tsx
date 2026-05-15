@@ -16,7 +16,7 @@ const mockItems: HistoryItem[] = [
 describe('GalleryView', () => {
   it('shows brand screensaver when items empty', () => {
     render(<GalleryView items={[]} />);
-    expect(screen.getByText('SLANGTOON')).toBeInTheDocument();
+    expect(screen.getByText('PARALLEL UNIVERSES')).toBeInTheDocument();
     expect(screen.getByText(/to create your first comic/)).toBeInTheDocument();
   });
 
@@ -40,7 +40,7 @@ describe('GalleryView', () => {
     expect(screen.getByTestId('comic-showcase-explanation')).toHaveClass('text-base');
   });
 
-  it('renders museum label with slang info', () => {
+  it('renders museum label with story info', () => {
     render(<GalleryView items={mockItems} />);
     expect(screen.getByText(/Carpe Diem/)).toBeInTheDocument();
     expect(screen.getByText('Latin')).toBeInTheDocument();
