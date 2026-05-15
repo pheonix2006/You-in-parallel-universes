@@ -1,7 +1,9 @@
-"""漫画脚本去敏改写节点——当图片生成因敏感内容被拒绝时自动触发。
+"""Comic script sensitivity revision node — automatically triggered when image generation
+is rejected due to sensitive content.
 
-使用与 script 节点相同的 LLM 配置，改写画格中的敏感描述后
-自动回到 prompt_node 重建提示词，再重试图片生成（仅一次）。
+Uses the same LLM configuration as the script node, rewrites sensitive descriptions
+in panels, then returns to prompt_node to rebuild the prompt and retry image generation
+(one retry only).
 """
 
 import json
@@ -17,14 +19,14 @@ logger = logging.getLogger(__name__)
 
 
 async def revise_node(state: WorkflowState, config: RunnableConfig) -> dict:
-    """用 LLM 改写画格内容，去除可能触发审核的敏感元素。
+    """Use LLM to rewrite panel content, removing elements that may trigger content moderation.
 
     Returns: {"panels": list[dict], "comic_prompt": ""}
     """
     settings = config["configurable"]["settings"]
     panels = state["panels"]
 
-    user_text = f"以下是需要修改的漫画画格：\n{json.dumps(panels, ensure_ascii=False, indent=2)}"
+    user_text = f"Here are the comic panels that need revision:\n{json.dumps(panels, ensure_ascii=False, indent=2)}"
 
     llm = LLMClient(settings)
     response = await llm.chat(
@@ -36,7 +38,7 @@ async def revise_node(state: WorkflowState, config: RunnableConfig) -> dict:
     data = LLMClient.extract_json_from_content(response.content)
 
     if "panels" not in data:
-        raise ValueError("LLM 改写返回中缺少 panels 字段")
+        raise ValueError("LLM revision response is missing the panels field")
 
     revised_panels = data["panels"]
     logger.info(
@@ -44,7 +46,7 @@ async def revise_node(state: WorkflowState, config: RunnableConfig) -> dict:
         len(revised_panels),
     )
 
-    # 清空 comic_prompt，让 prompt_node 用新 panels 重建
+    # Clear comic_prompt so prompt_node rebuilds with the new panels
     return {
         "panels": revised_panels,
         "comic_prompt": "",

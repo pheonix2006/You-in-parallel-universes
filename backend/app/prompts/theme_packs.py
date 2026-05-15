@@ -17,7 +17,7 @@ class ThemePack(TypedDict):
 THEME_PACKS: list[ThemePack] = [
     {
         "id": "monster_hunter",
-        "name_zh": "怪物猎人",
+        "name_zh": "Monster Hunter",
         "name_en": "Monster Hunter",
         "world_setting": (
             "A primal wilderness world where hunters team up to battle colossal "
@@ -34,7 +34,7 @@ THEME_PACKS: list[ThemePack] = [
     },
     {
         "id": "cyberpunk",
-        "name_zh": "赛博朋克",
+        "name_zh": "Cyberpunk",
         "name_en": "Cyberpunk",
         "world_setting": (
             "A 2087 neon-lit megacity where hackers and corporate oligarchs wage shadow wars "
@@ -51,7 +51,7 @@ THEME_PACKS: list[ThemePack] = [
     },
     {
         "id": "harry_potter",
-        "name_zh": "哈利波特",
+        "name_zh": "Harry Potter",
         "name_en": "Harry Potter",
         "world_setting": (
             "A hidden magical world existing alongside modern society. Hogwarts castle with its "
@@ -68,7 +68,7 @@ THEME_PACKS: list[ThemePack] = [
     },
     {
         "id": "pokemon",
-        "name_zh": "宝可梦",
+        "name_zh": "Pokémon",
         "name_en": "Pokémon",
         "world_setting": (
             "A vibrant world where people live alongside magical creatures called Pokémon. "
@@ -84,7 +84,7 @@ THEME_PACKS: list[ThemePack] = [
     },
     {
         "id": "doraemon",
-        "name_zh": "哆啦A梦",
+        "name_zh": "Doraemon",
         "name_en": "Doraemon",
         "world_setting": (
             "Everyday Japanese school life where a blue robot cat from the 22nd century uses "
@@ -100,7 +100,7 @@ THEME_PACKS: list[ThemePack] = [
     },
     {
         "id": "nba",
-        "name_zh": "NBA篮球",
+        "name_zh": "NBA Basketball",
         "name_en": "NBA Basketball",
         "world_setting": (
             "The world of professional basketball — packed arenas, clutch moments on the court, "
@@ -116,7 +116,7 @@ THEME_PACKS: list[ThemePack] = [
     },
     {
         "id": "steampunk",
-        "name_zh": "蒸汽朋克",
+        "name_zh": "Steampunk",
         "name_en": "Steampunk",
         "world_setting": (
             "An alternate Victorian era where steam-powered machinery drives everything from "
@@ -132,7 +132,7 @@ THEME_PACKS: list[ThemePack] = [
     },
     {
         "id": "space_opera",
-        "name_zh": "太空歌剧",
+        "name_zh": "Space Opera",
         "name_en": "Space Opera",
         "world_setting": (
             "An interstellar civilization where massive fleets traverse the galaxy through "
@@ -148,7 +148,7 @@ THEME_PACKS: list[ThemePack] = [
     },
     {
         "id": "film_noir",
-        "name_zh": "侦探黑色电影",
+        "name_zh": "Film Noir",
         "name_en": "Film Noir",
         "world_setting": (
             "A 1940s rain-soaked American city where a world-weary private detective tracks a "
@@ -165,7 +165,7 @@ THEME_PACKS: list[ThemePack] = [
     },
     {
         "id": "pixel_art",
-        "name_zh": "像素游戏",
+        "name_zh": "Pixel Art",
         "name_en": "Pixel Art",
         "world_setting": (
             "A retro video game world where a pixel hero fights monsters, talks to NPCs, "
@@ -182,7 +182,7 @@ THEME_PACKS: list[ThemePack] = [
     },
     {
         "id": "chinese_ink",
-        "name_zh": "中国水墨",
+        "name_zh": "Chinese Ink Wash",
         "name_en": "Chinese Ink Wash",
         "world_setting": (
             "Ancient China's martial arts world — wandering swordsmen in bamboo forests, "
@@ -199,7 +199,7 @@ THEME_PACKS: list[ThemePack] = [
     },
     {
         "id": "ukiyo_e",
-        "name_zh": "浮世绘",
+        "name_zh": "Ukiyo-e",
         "name_en": "Ukiyo-e",
         "world_setting": (
             "Edo period Japan with its strict social hierarchy — samurai bound by bushido code, "
@@ -214,7 +214,7 @@ THEME_PACKS: list[ThemePack] = [
     },
     {
         "id": "ghibli",
-        "name_zh": "吉卜力",
+        "name_zh": "Studio Ghibli",
         "name_en": "Studio Ghibli",
         "world_setting": (
             "A gentle world where nature spirits coexist with humans, young protagonists embark "
@@ -230,7 +230,7 @@ THEME_PACKS: list[ThemePack] = [
     },
     {
         "id": "vaporwave",
-        "name_zh": "蒸汽波",
+        "name_zh": "Vaporwave",
         "name_en": "Vaporwave",
         "world_setting": (
             "A surreal digital dreamscape where 90s consumer culture, ancient Greek aesthetics, "
@@ -247,7 +247,7 @@ THEME_PACKS: list[ThemePack] = [
     },
     {
         "id": "street_graffiti",
-        "name_zh": "街头涂鸦",
+        "name_zh": "Street Graffiti",
         "name_en": "Street Graffiti",
         "world_setting": (
             "Urban underground culture — graffiti artists tagging walls at midnight, rap battles "
@@ -264,7 +264,7 @@ THEME_PACKS: list[ThemePack] = [
     },
     {
         "id": "medieval",
-        "name_zh": "中世纪骑士",
+        "name_zh": "Medieval Knights",
         "name_en": "Medieval Knights",
         "world_setting": (
             "Medieval Europe with its feudal kingdoms — knights sworn to chivalric codes, "
@@ -281,7 +281,7 @@ THEME_PACKS: list[ThemePack] = [
     },
     {
         "id": "post_apocalyptic",
-        "name_zh": "末日废土",
+        "name_zh": "Post-Apocalyptic",
         "name_en": "Post-Apocalyptic",
         "world_setting": (
             "Civilization has collapsed. Survivors scavenge through the ruins of once-great cities, "

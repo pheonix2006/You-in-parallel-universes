@@ -14,7 +14,7 @@ from app.services.script_service import validate_and_finalize
 
 logger = logging.getLogger(__name__)
 
-_USER_TEXT = "基于用户照片创作一个有趣的短篇漫画故事。仅输出 JSON。"
+_USER_TEXT = "Create a fun short comic story based on the user's photo. Output JSON only."
 
 
 async def script_node(state: WorkflowState, config: RunnableConfig) -> dict:
