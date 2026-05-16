@@ -1,8 +1,8 @@
-"""Build visual prompt for Qwen Image 2.0 from comic script data."""
+"""Build visual prompt for image generation from comic script data."""
 
 import tiktoken
 
-# Qwen Image 2.0 token hard limit: 1000 tokens.
+# Token budget for image gen prompt (conservative limit).
 # Leave 50-token safety margin to avoid truncation.
 MAX_PROMPT_TOKENS = 950
 
@@ -81,7 +81,7 @@ def build_comic_prompt(
     has_reference_image: bool = False,
     visual_style: str = "",
 ) -> str:
-    """Build a visual prompt within Qwen Image 2.0's 1000-token limit.
+    """Build a visual prompt within the image generation token budget.
 
     Strategy: keep full dialogue whenever possible — compress scene
     descriptions first, only trim dialogue as a last resort. Never use

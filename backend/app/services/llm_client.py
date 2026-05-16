@@ -1,4 +1,4 @@
-"""Vision LLM 客户端 — OpenAI 兼容 API (GLM-4.6V 等)."""
+"""Vision LLM 客户端 — OpenAI 兼容 API (Qwen 3.6 Plus 等)."""
 
 from __future__ import annotations
 
@@ -413,7 +413,7 @@ class LLMClient:
         user_text: str,
         temperature: float,
     ) -> dict:
-        # GLM-4.6V 要求 data URI 格式: data:image/<format>;base64,<data>
+        # OpenAI 兼容 API 要求 data URI 格式: data:image/<format>;base64,<data>
         if image_base64.startswith("data:"):
             image_url_value = image_base64
         else:

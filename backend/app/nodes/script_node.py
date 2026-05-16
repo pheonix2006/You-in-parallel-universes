@@ -18,7 +18,7 @@ _USER_TEXT = "Create a fun short comic story based on the user's photo. Output J
 
 
 async def script_node(state: WorkflowState, config: RunnableConfig) -> dict:
-    """Call GLM-4.6V to generate story + 3-6 panel comic script via streaming.
+    """Call vision LLM to generate story + 3-6 panel comic script via streaming.
 
     Uses get_stream_writer() to emit custom events consumed by the SSE router:
       - {"event": "theme", ...} — theme pack info

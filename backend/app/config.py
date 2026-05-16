@@ -17,15 +17,15 @@ class Settings(BaseSettings):
     host: str = "0.0.0.0"
     port: int = 8889
 
-    # Vision LLM (OpenAI-compatible, using GLM-4.6V)
+    # Vision LLM (OpenAI-compatible, default: Qwen 3.6 Plus via OpenRouter)
     openai_api_key: str = Field(alias="OPENAI_API_KEY", default="")
-    openai_base_url: str = Field(alias="OPENAI_BASE_URL", default="https://open.bigmodel.cn/api/paas/v4")
-    openai_model: str = Field(alias="OPENAI_MODEL", default="glm-4.6v")
+    openai_base_url: str = Field(alias="OPENAI_BASE_URL", default="https://openrouter.ai/api/v1")
+    openai_model: str = Field(alias="OPENAI_MODEL", default="qwen/qwen3.6-plus")
     vision_llm_max_tokens: int = 16384
     vision_llm_timeout: int = 120
     vision_llm_max_retries: int = 2
 
-    # Qwen Image 2.0
+    # Image generation — DashScope
     qwen_image_apikey: str = ""
     qwen_image_base_url: str = "https://dashscope.aliyuncs.com/api/v1"
     qwen_image_model: str = "qwen-image-2.0"
@@ -33,7 +33,7 @@ class Settings(BaseSettings):
     qwen_image_max_retries: int = 3
 
     # Image generation provider switch
-    image_gen_provider: str = "dashscope"  # "dashscope" | "openrouter" | "replicate"
+    image_gen_provider: str = "replicate"  # "replicate" | "dashscope" | "openrouter"
 
     # OpenRouter image generation
     openrouter_image_apikey: str = ""

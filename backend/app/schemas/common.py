@@ -15,6 +15,6 @@ class ErrorCode:
     SCRIPT_LLM_INVALID = 50002      # Script response JSON parse failed
     COMIC_LLM_FAILED = 50003        # Comic prompt composition failed
     COMIC_LLM_INVALID = 50004       # Comic prompt response parse failed
-    IMAGE_GEN_FAILED = 50005        # Qwen Image 2.0 generation failed
-    IMAGE_DOWNLOAD_FAILED = 50006   # Image download from Qwen failed
+    IMAGE_GEN_FAILED = 50005        # Image generation failed
+    IMAGE_DOWNLOAD_FAILED = 50006   # Image download failed
     INTERNAL_ERROR = 50007

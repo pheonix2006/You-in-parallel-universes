@@ -73,7 +73,7 @@ _no_api_keys = pytest.mark.skipif(
 @pytest.mark.asyncio
 @_no_api_keys
 async def test_L3_pipeline_node_real_llm():
-    """L3: PipelineGraph 真实调用 GLM-4.6V，返回完整脚本数据。"""
+    """L3: PipelineGraph 真实调用 vision LLM，返回完整脚本数据。"""
     settings = Settings()
     graph = build_pipeline_graph()
 
@@ -101,7 +101,7 @@ async def test_L3_pipeline_node_real_llm():
 @pytest.mark.asyncio
 @_no_api_keys
 async def test_L3_comic_graph_real_pipeline():
-    """L3: ComicGraph 真实调用 Qwen Image 2.0，生成漫画图片。
+    """L3: ComicGraph 真实调用 image gen，生成漫画图片。
 
     用固定脚本数据作为输入，测试 prompt_node → comic_node → save_node 全链路。
     """

@@ -13,8 +13,8 @@
 | Frontend | React 19, TypeScript 5.7 (strict), Vite 6, Tailwind CSS 4 |
 | Backend | FastAPI, Python 3.12, LangGraph |
 | Gesture | MediaPipe Hands (OK / Peace / Open Palm / Wave) |
-| Text LLM | GLM-4.6V (Zhipu BigModel, OpenAI-compatible) |
-| Image Gen | Qwen Image 2.0 (DashScope) / Gemini 3.1 Flash (OpenRouter) / GPT-Image-2 (Replicate) — provider switchable |
+| Text LLM | Qwen 3.6 Plus (OpenRouter, OpenAI-compatible) |
+| Image Gen | GPT-Image-2 (Replicate) — provider switchable (also: Qwen Image 2.0/DashScope, Gemini/OpenRouter) |
 | Package | `uv` (Python), `npm` (Frontend) |
 | Config | `pydantic-settings` + `.env` |
 | Tracing | LangSmith (optional, 7-day retention) |
@@ -74,7 +74,7 @@ Camera -> OK gesture -> /api/generate (SSE) -> theme -> thinking -> script -> co
 ### Requirements
 
 - Python 3.12+, Node.js 18+, [uv](https://docs.astral.sh/uv/)
-- API Keys: Zhipu BigModel (GLM-4.6V) + DashScope (Qwen Image 2.0) or OpenRouter (Gemini 3.1 Flash) or Replicate (GPT-Image-2)
+- API Keys: OpenRouter (Qwen 3.6 Plus) + Replicate (GPT-Image-2), or DashScope (Qwen Image 2.0) or OpenRouter (Gemini)
 
 ---
 
@@ -102,13 +102,13 @@ YouInParallelUniverses/
 │       │   ├── comic.py          # ComicRequest / ComicResponse
 │       │   └── history.py        # HistoryItem / HistoryResponse
 │       ├── services/
-│       │   ├── llm_client.py           # GLM-4.6V (OpenAI-compatible, retry + backoff)
+│       │   ├── llm_client.py           # Vision LLM (OpenAI-compatible, retry + backoff)
 │       │   ├── image_gen_client.py     # Backward-compatible wrapper -> provider
 │       │   ├── image_gen/              # Provider abstraction layer
 │       │   │   ├── base.py             # BaseImageGenProvider (abstract)
-│       │   │   ├── dashscope_provider.py   # Qwen Image 2.0
-│       │   │   ├── openrouter_provider.py  # Gemini 3.1 Flash
-│       │   │   ├── replicate_provider.py   # GPT-Image-2 (via Replicate)
+│       │   │   ├── dashscope_provider.py   # Qwen Image 2.0 (DashScope)
+│       │   │   ├── openrouter_provider.py  # Gemini (OpenRouter)
+│       │   │   ├── replicate_provider.py   # GPT-Image-2 (Replicate, default)
 │       │   │   └── factory.py          # create_image_gen_client()
 │       │   ├── history_service.py      # History CRUD (JSON file)
 │       │   └── comic_service.py        # (legacy, now handled by graph)
@@ -293,7 +293,7 @@ def test_<method>_<scenario>_<expected>(): ...
 - FastAPI + Pydantic v2, `httpx` async with retry + backoff
 - `pydantic-settings` from `../.env`, `logging.getLogger(__name__)`
 - Custom exceptions per client: `LLMTimeoutError`, `LLMApiError`, `ImageGenApiError`, `ImageGenTimeoutError`
-- Image gen provider abstraction: `BaseImageGenProvider` -> DashScope / OpenRouter / Replicate (factory pattern)
+- Image gen provider abstraction: `BaseImageGenProvider` -> Replicate (default) / DashScope / OpenRouter (factory pattern)
 - Type annotations: Python 3.12 style
 
 ### TypeScript Frontend
@@ -307,7 +307,7 @@ def test_<method>_<scenario>_<expected>(): ...
 ### Principles
 
 - **S**: Routers = HTTP only, business logic in services/nodes, data in schemas
-- **O**: Extend via Pydantic models, image gen via provider abstraction (DashScope / OpenRouter / Replicate)
+- **O**: Extend via Pydantic models, image gen via provider abstraction (Replicate / DashScope / OpenRouter)
 - **D**: Settings injected, image gen via factory
 - **KISS**: No over-abstraction for current scale
 - **DRY**: Shared fixtures in conftest, shared types in `types/index.ts`
