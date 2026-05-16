@@ -67,3 +67,6 @@ data/
 
 # School coursework
 school/
+
+# Delivery artifacts (videos, docs)
+delivery/

@@ -6,8 +6,6 @@ AI-powered interactive comic generator. Stand in front of the camera, make a ges
 
 [**You in Parallel Universes — Final Project (UCUG-1505 2026 Spring)**](https://www.bilibili.com/video/BV1JFLV6yEEF/)
 
-<!-- TODO: Add a project screenshot or GIF here -->
-<!-- ![Screenshot](docs/screenshot.png) -->
 
 ## How It Works
 
