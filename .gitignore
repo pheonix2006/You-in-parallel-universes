@@ -59,6 +59,10 @@ tests/fixtures/full_pipeline/images/
 # Serena MCP
 .serena/
 
+# AI context files (local only)
+CLAUDE.md
+AGENTS.md
+
 # Docs (plans/specs, not tracked)
 docs/
 
